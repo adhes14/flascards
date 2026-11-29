@@ -4,6 +4,78 @@ Una aplicación web progresiva (**PWA**) moderna, interactiva y 100% offline par
 
 ---
 
+## 🧠 Lógica de Evaluación y Puntuación
+
+La aplicación distingue entre dos modos de sesión:
+- **Modo Estudio**: Repaso libre cara a cara (volteo de tarjetas y mezcla manual). **No** modifica la puntuación ni las estadísticas.
+- **Modo Evaluación**: Sesión adaptativa e interactiva que selecciona tarjetas según su puntaje, genera el formato de pregunta adecuado, valida la respuesta y actualiza el progreso en **IndexedDB**.
+
+### 1. Sistema de Puntuación y Estadísticas
+Cada tarjeta mantiene una puntuación entera entre **`0` y `100`** (por defecto `0` al crearla o importarla sin puntaje):
+
+| Resultado en Evaluación | Cambio de Puntuación | Límites |
+| :--- | :--- | :--- |
+| **Respuesta correcta** | **`+5` puntos** | Máximo `100` |
+| **Respuesta incorrecta** | **`-3` puntos** | Mínimo `0` |
+
+Además, tras cada respuesta evaluada se actualizan los contadores internos de la tarjeta (`timesReviewed`, `timesCorrect` y `lastReviewedAt`), y se recalcula el estado reactivo de la sesión en tiempo real.
+
+#### Indicadores visuales y métricas de dominio:
+- **Insignias de tarjeta y promedio del mazo** (el puntaje de un mazo es el promedio redondeado de sus tarjetas):
+  - 🟢 **Alto (`>= 70`)**: Concepto bien retenido.
+  - 🟡 **Medio (`35` – `69`)**: En proceso de consolidación.
+  - 🔴 **Bajo (`< 35`)**: Requiere práctica adicional.
+- **Alerta de refuerzo en mazos**: Cada mazo contabiliza y destaca las tarjetas con puntaje **menor a `30`** como tarjetas que necesitan refuerzo.
+
+---
+
+### 2. Selección Adaptativa de Tarjetas (Prioridad Ponderada)
+Durante una sesión de evaluación, la siguiente tarjeta no se elige de forma uniforme, sino mediante un **sorteo aleatorio ponderado** basado en el puntaje actual de cada tarjeta:
+
+$$\text{peso} = (100 - \text{score}_{\text{acotado}}) + 5$$
+
+- Una tarjeta con **`0` puntos** tiene peso **`105`**.
+- Una tarjeta con **`50` puntos** tiene peso **`55`**.
+- Una tarjeta con **`100` puntos** tiene peso **`5`** (nunca llega a cero, por lo que sigue apareciendo ocasionalmente como repaso, con una proporción de probabilidad de **21:1** frente a una tarjeta en `0`).
+- **Sin repetición consecutiva**: Si el mazo o sesión tiene **2 o más tarjetas**, se excluye del sorteo la tarjeta inmediatamente anterior para evitar que aparezca dos veces seguidas.
+
+---
+
+### 3. Selección del Tipo de Pregunta
+Cada tarjeta posee la propiedad `customTestType` (`auto` por defecto).
+
+- **Modo manual** (`multiple_choice`, `text` o `cloze`): Respeta el tipo configurado en la tarjeta. Si se fuerza `multiple_choice` pero no hay al menos **3 respuestas distintas** en el conjunto de tarjetas activas para usar como distractores, cambia automáticamente a `text`.
+- **Modo automático (`auto`)**: Analiza la longitud del reverso de la tarjeta (`back`) siguiendo este orden de prioridad:
+  1. **Completar espacios (`cloze`)**: Si la respuesta tiene **`>= 9` palabras** *o* **`>= 55` caracteres**.
+  2. **Opción múltiple (`multiple_choice`)**: Si la respuesta tiene **`<= 4` palabras** *y* **`<= 35` caracteres**, y además existen al menos **3 respuestas distintas** en las demás tarjetas de la sesión (comparadas tras normalización) para generar distractores.
+  3. **Escribir respuesta (`text`)**: Para respuestas de longitud intermedia, o respuestas cortas sin suficientes distractores disponibles.
+
+---
+
+### 4. Generación y Validación de Respuestas
+
+1. **Opción Múltiple (`multiple_choice`)**:
+   - Toma al azar **3 distractores** únicos de las otras tarjetas de la sesión, los mezcla con la respuesta correcta y presenta 4 opciones (`A`–`D`).
+   - Se valida comparando exactamente la opción elegida con la respuesta de la tarjeta.
+
+2. **Escribir Respuesta (`text`)**:
+   - El usuario escribe la respuesta completa y se compara contra el reverso esperado tras aplicar la **normalización de texto**.
+
+3. **Completar lo Restante (`cloze`)**:
+   - Divide el texto en palabras y signos de puntuación, y busca palabras clave candidatas (solo letras, longitud **`>= 4`** tras normalizar y que no pertenezcan a la lista interna de *stop words* en español como `de`, `la`, `el`, `que`, `para`, etc.).
+   - Si no encuentra candidatas, toma palabras alfabéticas de longitud **`>= 3`** (y como último recurso, oculta el último fragmento del texto).
+   - Oculta al azar entre **1 y 2 palabras** (`min(2, max(1, floor(candidatas / 3)))`) sustituyéndolas por marcadores `[_____ #1_____]`, `[_____ #2_____]`.
+   - Para considerar la tarjeta correcta, **todos** los espacios en blanco deben coincidir con su palabra esperada tras la normalización.
+
+#### Normalización de texto (`text` y `cloze`):
+Antes de comparar la respuesta del usuario con la esperada, ambos textos se normalizan:
+1. Se convierten a **minúsculas**.
+2. Se eliminan **acentos y signos diacríticos** mediante descomposición Unicode NFD (ej. `Árbol` → `arbol`, `Canción` → `cancion`).
+3. Se colapsan **espacios y saltos de línea múltiples** en un solo espacio.
+4. Se eliminan signos de **puntuación y espacios al inicio y al final** (`¿?¡!"'«»“”()[]{}.:;,`).
+
+---
+
 ## 📥 Formatos de Importación de Mazos y Tarjetas
 
 La aplicación permite importar tarjetas masivamente utilizando dos formatos: **CSV / TSV** (hojas de cálculo) y **JSON** (respaldos estructurados completos).
