@@ -166,12 +166,22 @@ function getScoreBadgeClass(score: number): string {
       <!-- Question Prompt Area -->
       <div class="eval-prompt-card">
         <div class="prompt-top-bar">
-          <span class="eval-mode-tag">
-            <template v-if="currentQuestion.type === 'multiple_choice'">Opción Múltiple</template>
-            <template v-else-if="currentQuestion.type === 'true_false'">Falso / Verdadero</template>
-            <template v-else-if="currentQuestion.type === 'cloze'">Completar lo Restante</template>
-            <template v-else>Escribir Respuesta</template>
-          </span>
+          <div class="prompt-top-left">
+            <span class="eval-mode-tag">
+              <template v-if="currentQuestion.type === 'multiple_choice'">Opción Múltiple</template>
+              <template v-else-if="currentQuestion.type === 'true_false'">Falso / Verdadero</template>
+              <template v-else-if="currentQuestion.type === 'cloze'">Completar lo Restante</template>
+              <template v-else>Escribir Respuesta</template>
+            </span>
+
+            <span
+              v-if="currentCard.id !== undefined"
+              class="card-id-subtle"
+              :title="`ID de tarjeta: ${currentCard.id}`"
+            >
+              #{{ currentCard.id }}
+            </span>
+          </div>
 
           <span class="badge" :class="getScoreBadgeClass(currentCard.score)">
             Puntaje: {{ currentCard.score }} / 100
@@ -412,6 +422,13 @@ function getScoreBadgeClass(score: number): string {
   gap: 0.5rem;
 }
 
+.prompt-top-left {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
 .eval-mode-tag {
   font-size: 0.75rem;
   font-weight: 700;
@@ -421,6 +438,15 @@ function getScoreBadgeClass(score: number): string {
   background-color: var(--primary-light);
   padding: 0.25rem 0.6rem;
   border-radius: var(--radius-sm);
+}
+
+.card-id-subtle {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  opacity: 0.72;
+  user-select: text;
 }
 
 .prompt-content {

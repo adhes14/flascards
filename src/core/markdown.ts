@@ -12,37 +12,121 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#39;')
 }
 
-const markedInstance = new Marked({
-  gfm: true,
-  breaks: true,
-  renderer: {
-    code({ text, lang }: Tokens.Code): string {
-      const language = (lang || '').trim().toLowerCase()
+function decodeBasicHtmlEntities(str: string): string {
+  return str
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+}
 
-      if (language === 'mermaid') {
-        const encoded = encodeURIComponent(text)
-        return `<div class="mermaid-diagram" data-mermaid="${encoded}"><pre class="mermaid-fallback">${escapeHtml(text)}</pre></div>\n`
-      }
+/**
+ * Generates a GitHub-style heading slug preserving Unicode letters and numbers.
+ */
+export function slugifyHeading(text: string): string {
+  const plain = decodeBasicHtmlEntities(text.replace(/<[^>]*>/g, ''))
+    .toLowerCase()
+    .trim()
 
-      let highlighted: string
-      if (language && hljs.getLanguage(language)) {
-        highlighted = hljs.highlight(text, { language }).value
-      } else {
-        highlighted = hljs.highlightAuto(text).value
-      }
+  return plain
+    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
 
-      const langLabel = language ? `<span class="code-lang-badge">${escapeHtml(language)}</span>` : ''
-      const langClass = language ? ` language-${escapeHtml(language)}` : ''
-      return `<div class="code-block-wrapper">${langLabel}<pre class="code-block"><code class="hljs${langClass}">${highlighted}</code></pre></div>\n`
-    }
+/**
+ * Normalizes an anchor hash or heading id for accent-insensitive and URL-decoded matching.
+ */
+export function normalizeAnchorTarget(slug: string): string {
+  const withoutHash = slug.replace(/^#/, '')
+  let decoded = withoutHash
+  try {
+    decoded = decodeURIComponent(withoutHash)
+  } catch {
+    decoded = withoutHash
   }
-})
+
+  return decoded
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+/**
+ * Finds all non-overlapping case-insensitive match ranges of `query` inside `text`.
+ */
+export function findCaseInsensitiveRanges(
+  text: string,
+  query: string
+): Array<{ start: number; end: number }> {
+  if (!text || !query) return []
+
+  const lowerText = text.toLowerCase()
+  const lowerQuery = query.toLowerCase()
+  if (!lowerQuery) return []
+
+  const ranges: Array<{ start: number; end: number }> = []
+  let searchFrom = 0
+
+  while (searchFrom <= lowerText.length - lowerQuery.length) {
+    const idx = lowerText.indexOf(lowerQuery, searchFrom)
+    if (idx === -1) break
+    ranges.push({ start: idx, end: idx + lowerQuery.length })
+    searchFrom = idx + lowerQuery.length
+  }
+
+  return ranges
+}
+
+function createMarkedInstance(headingCounts: Map<string, number>): Marked {
+  return new Marked({
+    gfm: true,
+    breaks: true,
+    renderer: {
+      heading({ tokens, depth }: Tokens.Heading): string {
+        const inlineHtml = this.parser.parseInline(tokens)
+        const baseSlug = slugifyHeading(inlineHtml) || 'section'
+        const count = headingCounts.get(baseSlug) ?? 0
+        headingCounts.set(baseSlug, count + 1)
+        const id = count === 0 ? baseSlug : `${baseSlug}-${count}`
+        return `<h${depth} id="${escapeHtml(id)}">${inlineHtml}</h${depth}>\n`
+      },
+      code({ text, lang }: Tokens.Code): string {
+        const language = (lang || '').trim().toLowerCase()
+
+        if (language === 'mermaid') {
+          const encoded = encodeURIComponent(text)
+          return `<div class="mermaid-diagram" data-mermaid="${encoded}"><pre class="mermaid-fallback">${escapeHtml(text)}</pre></div>\n`
+        }
+
+        let highlighted: string
+        if (language && hljs.getLanguage(language)) {
+          highlighted = hljs.highlight(text, { language }).value
+        } else {
+          highlighted = hljs.highlightAuto(text).value
+        }
+
+        const langLabel = language ? `<span class="code-lang-badge">${escapeHtml(language)}</span>` : ''
+        const langClass = language ? ` language-${escapeHtml(language)}` : ''
+        return `<div class="code-block-wrapper">${langLabel}<pre class="code-block"><code class="hljs${langClass}">${highlighted}</code></pre></div>\n`
+      }
+    }
+  })
+}
 
 /**
  * Renders Markdown to sanitized rich HTML (offline: GFM, highlight.js, KaTeX, Mermaid placeholders).
  */
 export function renderMarkdown(markdown: string): string {
   if (!markdown) return ''
+
+  const headingCounts = new Map<string, number>()
+  const markedInstance = createMarkedInstance(headingCounts)
 
   // 1. Temporarily protect fenced code blocks and inline code so $ inside code isn't parsed as KaTeX
   const codePlaceholders: string[] = []
@@ -98,7 +182,7 @@ export function renderMarkdown(markdown: string): string {
   if (typeof window !== 'undefined' && DOMPurify.isSupported) {
     return DOMPurify.sanitize(rawHtml, {
       USE_PROFILES: { html: true, mathMl: true, svg: true },
-      ADD_ATTR: ['data-mermaid', 'target', 'rel', 'aria-hidden', 'xmlns', 'encoding', 'style']
+      ADD_ATTR: ['id', 'data-mermaid', 'target', 'rel', 'aria-hidden', 'xmlns', 'encoding', 'style']
     })
   }
 
