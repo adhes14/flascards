@@ -332,13 +332,16 @@ function getScoreBadgeClass(score: number): string {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
 }
 
 .eval-meta {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.75rem;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .btn-exit {
@@ -348,6 +351,7 @@ function getScoreBadgeClass(score: number): string {
   padding: 0.45rem 0.85rem;
   border-radius: var(--radius-md);
   font-size: 0.85rem;
+  flex-shrink: 0;
 }
 
 .btn-exit:hover {
@@ -359,11 +363,15 @@ function getScoreBadgeClass(score: number): string {
   font-weight: 600;
   font-size: 1.1rem;
   color: var(--text-main);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .session-stats {
   display: flex;
-  gap: 0.75rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
 }
 
 .stat-badge {
@@ -400,6 +408,8 @@ function getScoreBadgeClass(score: number): string {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .eval-mode-tag {
@@ -431,6 +441,8 @@ function getScoreBadgeClass(score: number): string {
   font-weight: 600;
   color: var(--text-main);
   line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .eval-interactive-area {
@@ -517,6 +529,9 @@ function getScoreBadgeClass(score: number): string {
 
 .choice-text {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* Text write-in */
@@ -557,6 +572,8 @@ function getScoreBadgeClass(score: number): string {
   font-size: 1.15rem;
   line-height: 1.7;
   color: var(--text-main);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .cloze-inputs-list {
@@ -569,6 +586,11 @@ function getScoreBadgeClass(score: number): string {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+}
+
+.cloze-input-row input {
+  min-width: 0;
+  flex: 1;
 }
 
 .blank-pill {
@@ -683,6 +705,8 @@ function getScoreBadgeClass(score: number): string {
   font-size: 1rem;
   font-weight: 600;
   color: var(--text-main);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .eval-empty {
@@ -696,5 +720,56 @@ function getScoreBadgeClass(score: number): string {
   align-items: center;
   gap: 1rem;
   color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .eval-deck-title {
+    font-size: 1rem;
+  }
+
+  .eval-prompt-card,
+  .eval-interactive-area {
+    padding: 1.15rem;
+  }
+
+  .prompt-text {
+    font-size: 1.18rem;
+  }
+
+  .tf-choice-options {
+    gap: 0.65rem;
+  }
+
+  .tf-choice-btn {
+    padding: 0.9rem 0.65rem;
+    font-size: 1rem;
+  }
+
+  .choice-btn {
+    padding: 0.85rem 0.95rem;
+    gap: 0.75rem;
+  }
+
+  .cloze-text-display {
+    padding: 0.95rem;
+    font-size: 1rem;
+  }
+
+  .btn-submit-eval,
+  .btn-next-card {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .banner-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 380px) {
+  .tf-choice-options {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

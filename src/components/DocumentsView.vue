@@ -271,6 +271,8 @@ function formatDate(ts: number): string {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+  min-width: 0;
+  width: 100%;
 }
 
 .docs-header {
@@ -359,9 +361,11 @@ function formatDate(ts: number): string {
 
 .docs-layout {
   display: grid;
-  grid-template-columns: 290px 1fr;
+  grid-template-columns: 290px minmax(0, 1fr);
   gap: 1.25rem;
   align-items: start;
+  width: 100%;
+  min-width: 0;
 }
 
 .docs-sidebar {
@@ -375,6 +379,8 @@ function formatDate(ts: number): string {
   position: sticky;
   top: 5rem;
   max-height: calc(100vh - 7rem);
+  min-width: 0;
+  width: 100%;
 }
 
 .search-box {
@@ -439,6 +445,7 @@ function formatDate(ts: number): string {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  flex: 1;
 }
 
 .doc-title {
@@ -486,11 +493,14 @@ function formatDate(ts: number): string {
   align-items: center;
   gap: 0.25rem;
   flex: 1;
+  min-width: 0;
 }
 
 .rename-input {
   padding: 0.25rem 0.45rem;
   font-size: 0.85rem;
+  min-width: 0;
+  flex: 1;
 }
 
 .no-results {
@@ -504,6 +514,8 @@ function formatDate(ts: number): string {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
   overflow: hidden;
 }
@@ -514,33 +526,78 @@ function formatDate(ts: number): string {
   background-color: var(--bg-surface-hover);
 }
 
+.reader-topbar > div {
+  min-width: 0;
+}
+
 .reader-title {
   font-size: 1.25rem;
   font-weight: 700;
   color: var(--text-main);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .reader-filename {
+  display: block;
   font-size: 0.8rem;
   color: var(--text-muted);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .reader-content {
   padding: 1.75rem 2rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
 }
 
 @media (max-width: 860px) {
   .docs-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .docs-sidebar {
     position: static;
-    max-height: 280px;
+    max-height: 260px;
   }
 
   .reader-content {
     padding: 1.25rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .docs-header {
+    gap: 0.75rem;
+  }
+
+  .page-title {
+    font-size: 1.35rem;
+  }
+
+  .upload-trigger {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .docs-sidebar {
+    padding: 0.85rem;
+    max-height: 240px;
+  }
+
+  .reader-topbar {
+    padding: 0.9rem 1rem;
+  }
+
+  .reader-title {
+    font-size: 1.1rem;
+  }
+
+  .reader-content {
+    padding: 1rem;
   }
 }
 </style>

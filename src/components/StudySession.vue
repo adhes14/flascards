@@ -184,13 +184,16 @@ function getScoreBadgeClass(score: number): string {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
 }
 
 .study-meta {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.75rem;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .btn-exit {
@@ -200,6 +203,7 @@ function getScoreBadgeClass(score: number): string {
   padding: 0.45rem 0.85rem;
   border-radius: var(--radius-md);
   font-size: 0.85rem;
+  flex-shrink: 0;
 }
 
 .btn-exit:hover {
@@ -211,6 +215,9 @@ function getScoreBadgeClass(score: number): string {
   font-weight: 600;
   font-size: 1.1rem;
   color: var(--text-main);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .study-progress {
@@ -219,6 +226,7 @@ function getScoreBadgeClass(score: number): string {
   gap: 0.75rem;
   font-size: 0.9rem;
   color: var(--text-muted);
+  flex-shrink: 0;
 }
 
 .btn-shuffle {
@@ -282,6 +290,8 @@ function getScoreBadgeClass(score: number): string {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .face-badge {
@@ -305,6 +315,8 @@ function getScoreBadgeClass(score: number): string {
 
 .card-content {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -317,7 +329,9 @@ function getScoreBadgeClass(score: number): string {
   line-height: 1.5;
   font-weight: 600;
   color: var(--text-main);
-  max-width: 90%;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .card-text-answer {
@@ -352,6 +366,13 @@ function getScoreBadgeClass(score: number): string {
 }
 
 @media (max-width: 640px) {
+  .study-deck-title {
+    font-size: 1rem;
+  }
+  .study-progress {
+    width: 100%;
+    justify-content: space-between;
+  }
   .flashcard-3d {
     min-height: 320px;
   }
@@ -364,6 +385,10 @@ function getScoreBadgeClass(score: number): string {
   .card-text-answer {
     font-size: 1.1rem;
   }
+  .card-bottom-hint {
+    text-align: center;
+    flex-wrap: wrap;
+  }
   .study-controls {
     flex-wrap: wrap;
   }
@@ -373,6 +398,7 @@ function getScoreBadgeClass(score: number): string {
   .btn-flip {
     order: -1;
     width: 100%;
+    min-width: 0;
   }
 }
 </style>

@@ -473,13 +473,17 @@ async function handleDeleteDocument(id: number) {
 <style scoped>
 .app-layout {
   min-height: 100vh;
+  width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
+  overflow-x: clip;
 }
 
 .main-container {
   max-width: 1200px;
   width: 100%;
+  min-width: 0;
   margin: 0 auto;
   padding: 1.5rem;
   flex: 1;
@@ -495,6 +499,12 @@ async function handleDeleteDocument(id: number) {
   margin-bottom: 1.25rem;
   font-size: 0.925rem;
   font-weight: 500;
+  min-width: 0;
+}
+
+.app-status-banner span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .banner-success {
@@ -516,6 +526,7 @@ async function handleDeleteDocument(id: number) {
   line-height: 1;
   padding: 0 0.25rem;
   opacity: 0.8;
+  flex-shrink: 0;
 }
 
 .banner-close:hover {
@@ -526,5 +537,11 @@ async function handleDeleteDocument(id: number) {
   text-align: center;
   padding: 4rem 1rem;
   color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .main-container {
+    padding: 1rem;
+  }
 }
 </style>

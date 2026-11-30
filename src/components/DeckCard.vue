@@ -127,6 +127,7 @@ const lowScoreCount = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  min-width: 0;
   transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 }
 
@@ -141,10 +142,12 @@ const lowScoreCount = computed(() => {
   justify-content: space-between;
   align-items: flex-start;
   gap: 0.5rem;
+  min-width: 0;
 }
 
 .deck-title-area {
   flex: 1;
+  min-width: 0;
 }
 
 .deck-title {
@@ -152,6 +155,8 @@ const lowScoreCount = computed(() => {
   font-weight: 600;
   color: var(--text-main);
   line-height: 1.3;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .deck-description {
@@ -162,11 +167,14 @@ const lowScoreCount = computed(() => {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .deck-menu {
   display: flex;
   gap: 0.25rem;
+  flex-shrink: 0;
 }
 
 .btn-icon {
@@ -189,6 +197,8 @@ const lowScoreCount = computed(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
   font-size: 0.875rem;
 }
 
@@ -266,6 +276,7 @@ const lowScoreCount = computed(() => {
   background-color: var(--bg-surface);
   color: var(--text-main);
   white-space: nowrap;
+  min-width: 0;
 }
 
 .btn-action:disabled {
@@ -287,5 +298,21 @@ const lowScoreCount = computed(() => {
 
 .btn-manage:hover:not(:disabled) {
   background-color: var(--bg-surface-hover);
+}
+
+@media (max-width: 420px) {
+  .deck-card {
+    padding: 1rem;
+  }
+
+  .deck-actions {
+    gap: 0.35rem;
+  }
+
+  .btn-action {
+    font-size: 0.76rem;
+    padding: 0.5rem 0.3rem;
+    gap: 0.25rem;
+  }
 }
 </style>

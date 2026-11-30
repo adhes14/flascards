@@ -347,6 +347,7 @@ function handleSave() {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 
@@ -380,6 +381,11 @@ function handleSave() {
   align-items: center;
 }
 
+.option-row input {
+  min-width: 0;
+  flex: 1;
+}
+
 .btn-remove-option {
   color: var(--text-muted);
   padding: 0.45rem;
@@ -408,8 +414,22 @@ function handleSave() {
 }
 
 @media (max-width: 640px) {
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding: 1rem;
+  }
+
   .form-row-two {
     grid-template-columns: 1fr;
+  }
+
+  .modal-footer {
+    flex-wrap: wrap;
+  }
+
+  .modal-footer button {
+    flex: 1;
   }
 }
 </style>

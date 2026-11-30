@@ -224,6 +224,11 @@ function handleExportCSV() {
   flex-wrap: wrap;
 }
 
+.header-left {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
 .btn-back {
   color: var(--text-muted);
   font-size: 0.875rem;
@@ -239,12 +244,16 @@ function handleExportCSV() {
   font-size: 1.5rem;
   font-weight: 700;
   color: var(--text-main);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .deck-desc {
   color: var(--text-muted);
   font-size: 0.95rem;
   margin-top: 0.25rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .header-actions {
@@ -264,7 +273,7 @@ function handleExportCSV() {
 .search-box {
   position: relative;
   flex: 1;
-  min-width: 260px;
+  min-width: min(100%, 220px);
 }
 
 .search-icon {
@@ -283,11 +292,14 @@ function handleExportCSV() {
   display: flex;
   align-items: center;
   gap: 0.65rem;
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 .select-sort {
   width: auto;
-  min-width: 220px;
+  min-width: 0;
+  flex: 1 1 180px;
   font-size: 0.875rem;
 }
 
@@ -328,9 +340,16 @@ function handleExportCSV() {
 
 .card-info {
   flex: 1;
+  min-width: 0;
+  width: 100%;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1.5rem;
+}
+
+.card-front,
+.card-back {
+  min-width: 0;
 }
 
 .label-tiny {
@@ -347,11 +366,15 @@ function handleExportCSV() {
   font-weight: 600;
   color: var(--text-main);
   line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .card-text-back {
   color: var(--text-main);
   line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .card-meta {
@@ -408,6 +431,22 @@ function handleExportCSV() {
 }
 
 @media (max-width: 768px) {
+  .detail-header {
+    padding: 1.15rem;
+    gap: 1rem;
+  }
+  .deck-title {
+    font-size: 1.25rem;
+  }
+  .header-actions {
+    width: 100%;
+  }
+  .header-actions button {
+    flex: 1 1 auto;
+  }
+  .sort-actions {
+    width: 100%;
+  }
   .card-info {
     grid-template-columns: 1fr;
     gap: 0.75rem;
@@ -420,9 +459,14 @@ function handleExportCSV() {
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
+    min-width: 0;
+    width: 100%;
     border-top: 1px solid var(--border-color);
     padding-top: 0.75rem;
     margin-top: 0.5rem;
+  }
+  .score-badge-area {
+    align-items: flex-start;
   }
 }
 </style>

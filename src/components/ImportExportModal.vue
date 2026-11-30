@@ -447,12 +447,16 @@ function handleExportJSON() {
   font-weight: 600;
   color: var(--text-main);
   font-size: 1rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .drop-subtitle {
   font-size: 0.825rem;
   color: var(--text-muted);
   margin-top: 0.25rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .file-input {
@@ -470,6 +474,8 @@ function handleExportJSON() {
   border-radius: var(--radius-md);
   font-size: 0.9rem;
   margin-top: 1rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .error-msg {
@@ -493,7 +499,8 @@ function handleExportJSON() {
 
 .radio-row {
   display: flex;
-  gap: 1.5rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
   margin-top: 0.25rem;
 }
 
@@ -528,6 +535,8 @@ function handleExportJSON() {
 .preview-card-item {
   border-bottom: 1px solid var(--border-color);
   padding-bottom: 0.4rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .preview-card-item:last-child {
@@ -550,6 +559,8 @@ function handleExportJSON() {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-color);
   color: var(--text-muted);
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 /* Export Tab */
@@ -599,6 +610,7 @@ function handleExportJSON() {
 
 .export-info {
   flex: 1;
+  min-width: 0;
 }
 
 .export-info h4 {
@@ -624,5 +636,36 @@ function handleExportJSON() {
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding: 1rem;
+  }
+
+  .file-drop-zone {
+    padding: 1.5rem 1rem;
+  }
+
+  .export-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.85rem;
+    padding: 1rem;
+  }
+
+  .btn-export-action {
+    width: 100%;
+  }
+
+  .modal-footer {
+    flex-wrap: wrap;
+  }
+
+  .modal-footer button {
+    flex: 1;
+  }
 }
 </style>

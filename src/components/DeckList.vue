@@ -150,7 +150,8 @@ function getCardsForDeck(deckId: number): Card[] {
 
 .hero-badges {
   display: flex;
-  gap: 0.75rem;
+  flex-wrap: wrap;
+  gap: 0.65rem;
   margin-top: 1rem;
 }
 
@@ -207,6 +208,9 @@ function getCardsForDeck(deckId: number): Card[] {
   border-radius: var(--radius-md);
   font-size: 0.85rem;
   font-weight: 600;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
 }
 
 .btn-quick-study:hover {
@@ -222,6 +226,9 @@ function getCardsForDeck(deckId: number): Card[] {
   border-radius: var(--radius-md);
   font-size: 0.85rem;
   font-weight: 600;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
 }
 
 .btn-quick-eval:hover {
@@ -231,7 +238,7 @@ function getCardsForDeck(deckId: number): Card[] {
 
 .decks-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 1.25rem;
 }
 
@@ -278,12 +285,25 @@ function getCardsForDeck(deckId: number): Card[] {
   .hero-banner {
     flex-direction: column;
     align-items: stretch;
+    padding: 1.25rem;
+    gap: 1rem;
+  }
+  .hero-title {
+    font-size: 1.4rem;
   }
   .hero-actions {
     flex-direction: row;
+    flex-wrap: wrap;
+    min-width: 0;
   }
   .hero-actions button {
-    flex: 1;
+    flex: 1 1 140px;
+  }
+}
+
+@media (max-width: 640px) {
+  .global-actions-bar button {
+    flex: 1 1 auto;
   }
 }
 </style>

@@ -127,6 +127,8 @@ function toggleTheme() {
   display: flex;
   align-items: center;
   gap: 1rem;
+  min-width: 0;
+  flex: 1;
 }
 
 .nav-back-btn {
@@ -136,6 +138,7 @@ function toggleTheme() {
   border-radius: var(--radius-md);
   font-size: 0.875rem;
   border: 1px solid var(--border-color);
+  flex-shrink: 0;
 }
 
 .nav-back-btn:hover {
@@ -148,6 +151,7 @@ function toggleTheme() {
   align-items: center;
   gap: 0.65rem;
   cursor: pointer;
+  min-width: 0;
 }
 
 .brand-icon {
@@ -158,12 +162,21 @@ function toggleTheme() {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+}
+
+.brand-text {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .brand-title {
   font-weight: 700;
   font-size: 1.15rem;
   letter-spacing: -0.02em;
+  flex-shrink: 0;
 }
 
 .brand-deck-tag {
@@ -171,6 +184,10 @@ function toggleTheme() {
   font-size: 0.95rem;
   margin-left: 0.35rem;
   font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .nav-tabs {
@@ -180,6 +197,7 @@ function toggleTheme() {
   margin-left: 0.5rem;
   padding-left: 0.75rem;
   border-left: 1px solid var(--border-color);
+  flex-shrink: 0;
 }
 
 .nav-tab-btn {
@@ -204,6 +222,7 @@ function toggleTheme() {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  flex-shrink: 0;
 }
 
 .btn-nav {
@@ -236,8 +255,49 @@ function toggleTheme() {
 }
 
 @media (max-width: 640px) {
-  .btn-text {
+  .navbar {
+    padding: 0.65rem 0.75rem;
+  }
+
+  .navbar-container {
+    gap: 0.5rem;
+  }
+
+  .navbar-left {
+    gap: 0.5rem;
+  }
+
+  .navbar-right {
+    gap: 0.45rem;
+  }
+
+  .btn-text,
+  .nav-back-btn span,
+  .brand-deck-tag {
     display: none;
+  }
+
+  .nav-back-btn {
+    padding: 0.45rem 0.55rem;
+  }
+
+  .brand {
+    gap: 0.45rem;
+  }
+
+  .brand-title {
+    font-size: 1rem;
+  }
+
+  .nav-tabs {
+    margin-left: 0.15rem;
+    padding-left: 0.45rem;
+    gap: 0.25rem;
+  }
+
+  .nav-tab-btn,
+  .btn-nav {
+    padding: 0.45rem 0.6rem;
   }
 }
 </style>
