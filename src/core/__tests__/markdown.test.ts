@@ -21,8 +21,35 @@ describe('renderMarkdown', () => {
 
     const html = renderMarkdown(md)
     expect(html).toContain('<h1 id="título-principal">Título Principal</h1>')
+    expect(html).toContain('<div class="table-container"><div class="table-wrapper"')
     expect(html).toContain('<table>')
     expect(html).toContain('type="checkbox"')
+  })
+
+  it('wraps wide multi-column tables in a scrollable container and preserves GFM alignment', () => {
+    const headers = ['ID', 'Nombre', 'Tipo', 'Estado', 'Latencia', 'Región', 'Versión', 'Notas']
+    const alignRow = [':---', ':---', ':---:', ':---:', '---:', ':---', ':---:', ':---']
+    const dataRow = ['1', '`auth-api`', 'REST', 'Activo', '42ms', 'us-east-1', '2.1.0', 'Servicio principal']
+
+    const md = [
+      `| ${headers.join(' | ')} |`,
+      `| ${alignRow.join(' | ')} |`,
+      `| ${dataRow.join(' | ')} |`
+    ].join('\n')
+
+    const html = renderMarkdown(md)
+    expect(html).toContain('<div class="table-container"><div class="table-wrapper" tabindex="0" role="region"')
+    expect(html).toContain('<table>')
+    expect(html).toContain('<thead>')
+    expect(html).toContain('<tbody>')
+    expect(html).toContain('<th align="center">Estado</th>')
+    expect(html).toContain('<th align="right">Latencia</th>')
+    expect(html).toContain('<td align="center">Activo</td>')
+    expect(html).toContain('<td align="right">42ms</td>')
+    expect(html).toContain('<code>auth-api</code>')
+    for (const header of headers) {
+      expect(html).toContain(header)
+    }
   })
 
   it('generates GitHub-style heading ids for numbered, inline-formatted, and duplicate headings', () => {

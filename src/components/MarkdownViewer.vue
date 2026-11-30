@@ -25,6 +25,7 @@ const renderedHtml = computed(() => renderMarkdown(props.content))
 let mermaidCounter = 0
 let themeObserver: MutationObserver | null = null
 let matchElements: HTMLElement[] = []
+let tableScrollCleanups: Array<() => void> = []
 
 function getActiveTheme(): 'dark' | 'default' {
   return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default'
@@ -94,6 +95,59 @@ function handleContentClick(event: MouseEvent) {
   }
 }
 
+function cleanupTableScrollIndicators() {
+  for (const cleanup of tableScrollCleanups) {
+    cleanup()
+  }
+  tableScrollCleanups = []
+}
+
+function updateTableScrollState(containerEl: HTMLElement, wrapperEl: HTMLElement) {
+  const maxScroll = wrapperEl.scrollWidth - wrapperEl.clientWidth
+  const canScrollLeft = wrapperEl.scrollLeft > 2
+  const canScrollRight = maxScroll > 2 && wrapperEl.scrollLeft < maxScroll - 2
+  containerEl.classList.toggle('can-scroll-left', canScrollLeft)
+  containerEl.classList.toggle('can-scroll-right', canScrollRight)
+}
+
+async function setupTableScrollIndicators() {
+  cleanupTableScrollIndicators()
+  await nextTick()
+
+  const root = containerRef.value
+  if (!root) return
+
+  const containers = root.querySelectorAll<HTMLElement>('.table-container')
+  for (const tableContainer of Array.from(containers)) {
+    const wrapper = tableContainer.querySelector<HTMLElement>('.table-wrapper')
+    if (!wrapper) continue
+
+    const update = () => updateTableScrollState(tableContainer, wrapper)
+    update()
+
+    wrapper.addEventListener('scroll', update, { passive: true })
+
+    let resizeObserver: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(update)
+      resizeObserver.observe(wrapper)
+      const tableEl = wrapper.querySelector('table')
+      if (tableEl) resizeObserver.observe(tableEl)
+    } else {
+      window.addEventListener('resize', update, { passive: true })
+    }
+
+    tableScrollCleanups.push(() => {
+      wrapper.removeEventListener('scroll', update)
+      if (resizeObserver) {
+        resizeObserver.disconnect()
+      } else {
+        window.removeEventListener('resize', update)
+      }
+    })
+  }
+}
+
 function clearSearchHighlights(container: HTMLElement) {
   const existingMarks = container.querySelectorAll('mark.md-search-hit')
   const parentsToNormalize = new Set<Node>()
@@ -126,7 +180,7 @@ function updateActiveHighlight(shouldScroll: boolean) {
   activeEl.classList.add('is-active')
 
   if (shouldScroll) {
-    activeEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    activeEl.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' })
   }
 }
 
@@ -199,6 +253,7 @@ async function applySearchHighlights() {
 onMounted(() => {
   renderMermaidDiagrams()
   applySearchHighlights()
+  setupTableScrollIndicators()
 
   themeObserver = new MutationObserver((mutations) => {
     for (const m of mutations) {
@@ -217,11 +272,13 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   themeObserver?.disconnect()
+  cleanupTableScrollIndicators()
 })
 
 watch(renderedHtml, () => {
   renderMermaidDiagrams()
   applySearchHighlights()
+  setupTableScrollIndicators()
 })
 
 watch(

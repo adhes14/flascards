@@ -112,6 +112,75 @@
 }
 
 /* Tables */
+.markdown-body .table-container {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  margin: 1.25rem 0;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  overflow: hidden;
+}
+
+.markdown-body .table-container::before,
+.markdown-body .table-container::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.markdown-body .table-container::before {
+  left: 0;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--text-main) 12%, transparent),
+    transparent
+  );
+}
+
+.markdown-body .table-container::after {
+  right: 0;
+  background: linear-gradient(
+    to left,
+    color-mix(in srgb, var(--text-main) 12%, transparent),
+    transparent
+  );
+}
+
+[data-theme='dark'] .markdown-body .table-container::before {
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.5), transparent);
+}
+
+[data-theme='dark'] .markdown-body .table-container::after {
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.5), transparent);
+}
+
+.markdown-body .table-container.can-scroll-left::before,
+.markdown-body .table-container.can-scroll-right::after {
+  opacity: 1;
+}
+
+.markdown-body .table-wrapper {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.markdown-body .table-wrapper:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: -2px;
+}
+
 .markdown-body table {
   width: 100%;
   max-width: 100%;
@@ -120,7 +189,15 @@
   display: block;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
   font-size: 0.925rem;
+}
+
+.markdown-body .table-wrapper table {
+  display: table;
+  width: 100%;
+  max-width: none;
+  margin: 0;
 }
 
 .markdown-body th,
@@ -128,11 +205,58 @@
   border: 1px solid var(--border-color);
   padding: 0.6rem 0.9rem;
   text-align: left;
+  vertical-align: top;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.markdown-body .table-wrapper tr:first-child th,
+.markdown-body .table-wrapper thead tr:first-child th {
+  border-top: none;
+}
+
+.markdown-body .table-wrapper table tr:last-child > th,
+.markdown-body .table-wrapper table tr:last-child > td {
+  border-bottom: none;
+}
+
+.markdown-body .table-wrapper tr > th:first-child,
+.markdown-body .table-wrapper tr > td:first-child {
+  border-left: none;
+}
+
+.markdown-body .table-wrapper tr > th:last-child,
+.markdown-body .table-wrapper tr > td:last-child {
+  border-right: none;
 }
 
 .markdown-body th {
   background-color: var(--bg-surface-hover);
   font-weight: 700;
+  white-space: nowrap;
+}
+
+.markdown-body th[align='center'],
+.markdown-body td[align='center'] {
+  text-align: center;
+}
+
+.markdown-body th[align='right'],
+.markdown-body td[align='right'] {
+  text-align: right;
+}
+
+.markdown-body th a,
+.markdown-body td a {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.markdown-body th :not(pre) > code,
+.markdown-body td :not(pre) > code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .markdown-body tr:nth-child(even) td {
@@ -430,6 +554,14 @@
 
   .markdown-body blockquote {
     padding: 0.65rem 0.9rem;
+  }
+
+  .markdown-body .table-container {
+    margin: 1rem 0;
+  }
+
+  .markdown-body .table-wrapper table {
+    font-size: 0.85rem;
   }
 
   .markdown-body th,

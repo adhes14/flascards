@@ -1,4 +1,4 @@
-import { Marked, type Tokens } from 'marked'
+import { Marked, Renderer, type Tokens } from 'marked'
 import DOMPurify from 'dompurify'
 import hljs from 'highlight.js'
 import katex from 'katex'
@@ -96,6 +96,10 @@ function createMarkedInstance(headingCounts: Map<string, number>): Marked {
         const id = count === 0 ? baseSlug : `${baseSlug}-${count}`
         return `<h${depth} id="${escapeHtml(id)}">${inlineHtml}</h${depth}>\n`
       },
+      table(token: Tokens.Table): string {
+        const tableHtml = Renderer.prototype.table.call(this, token)
+        return `<div class="table-container"><div class="table-wrapper" tabindex="0" role="region" aria-label="Tabla con desplazamiento horizontal">${tableHtml}</div></div>\n`
+      },
       code({ text, lang }: Tokens.Code): string {
         const language = (lang || '').trim().toLowerCase()
 
@@ -182,7 +186,20 @@ export function renderMarkdown(markdown: string): string {
   if (typeof window !== 'undefined' && DOMPurify.isSupported) {
     return DOMPurify.sanitize(rawHtml, {
       USE_PROFILES: { html: true, mathMl: true, svg: true },
-      ADD_ATTR: ['id', 'data-mermaid', 'target', 'rel', 'aria-hidden', 'xmlns', 'encoding', 'style']
+      ADD_ATTR: [
+        'id',
+        'data-mermaid',
+        'target',
+        'rel',
+        'aria-hidden',
+        'aria-label',
+        'role',
+        'tabindex',
+        'align',
+        'xmlns',
+        'encoding',
+        'style'
+      ]
     })
   }
 
