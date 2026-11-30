@@ -42,9 +42,11 @@ $$\text{peso} = (100 - \text{score}_{\text{acotado}}) + 5$$
 ---
 
 ### 3. Selección del Tipo de Pregunta
-Cada tarjeta posee la propiedad `customTestType` (`auto` por defecto).
+Cada tarjeta posee la propiedad `customTestType` (`auto` por defecto) y un campo opcional `options` (`string[]`) para opciones explícitas de opción múltiple.
 
-- **Modo manual** (`multiple_choice`, `text` o `cloze`): Respeta el tipo configurado en la tarjeta. Si se fuerza `multiple_choice` pero no hay al menos **3 respuestas distintas** en el conjunto de tarjetas activas para usar como distractores, cambia automáticamente a `text`.
+- **Modo manual** (`multiple_choice`, `true_false`, `text` o `cloze`): Respeta el tipo configurado en la tarjeta:
+  - Si es `true_false`, siempre se evalúa como **Falso / Verdadero**.
+  - Si es `multiple_choice` y la tarjeta tiene **`options` explícitas**, se evalúa directamente como opción múltiple **sin depender de otras tarjetas del mazo**. Si no tiene `options`, busca al menos **3 respuestas distintas** en el conjunto de tarjetas activas para usar como distractores; si no existen, cambia automáticamente a `text`.
 - **Modo automático (`auto`)**: Analiza la longitud del reverso de la tarjeta (`back`) siguiendo este orden de prioridad:
   1. **Completar espacios (`cloze`)**: Si la respuesta tiene **`>= 9` palabras** *o* **`>= 55` caracteres**.
   2. **Opción múltiple (`multiple_choice`)**: Si la respuesta tiene **`<= 4` palabras** *y* **`<= 35` caracteres**, y además existen al menos **3 respuestas distintas** en las demás tarjetas de la sesión (comparadas tras normalización) para generar distractores.
@@ -55,13 +57,18 @@ Cada tarjeta posee la propiedad `customTestType` (`auto` por defecto).
 ### 4. Generación y Validación de Respuestas
 
 1. **Opción Múltiple (`multiple_choice`)**:
-   - Toma al azar **3 distractores** únicos de las otras tarjetas de la sesión, los mezcla con la respuesta correcta y presenta 4 opciones (`A`–`D`).
+   - **Con opciones explícitas (`options`)**: Usa las opciones definidas en la tarjeta (asegurando incluir la respuesta correcta `back` si no estaba repetida, deduplicando tras normalizar) y las mezcla aleatoriamente.
+   - **Sin opciones explícitas**: Toma al azar **3 distractores** únicos de las otras tarjetas de la sesión, los mezcla con la respuesta correcta y presenta 4 opciones (`A`–`D`).
    - Se valida comparando exactamente la opción elegida con la respuesta de la tarjeta.
 
-2. **Escribir Respuesta (`text`)**:
+2. **Falso / Verdadero (`true_false`)**:
+   - Presenta la afirmación del frente y dos botones grandes (**Verdadero** / **Falso**), con atajos de teclado (`V`/`1` para Verdadero, `F`/`2` para Falso y `Enter` para comprobar).
+   - Normaliza automáticamente respuestas importadas o editadas como `Verdadero`/`Falso`, `true`/`false`, `V`/`F`, `sí`/`no` o `1`/`0` a los valores canónicos `Verdadero` y `Falso`.
+
+3. **Escribir Respuesta (`text`)**:
    - El usuario escribe la respuesta completa y se compara contra el reverso esperado tras aplicar la **normalización de texto**.
 
-3. **Completar lo Restante (`cloze`)**:
+4. **Completar lo Restante (`cloze`)**:
    - Divide el texto en palabras y signos de puntuación, y busca palabras clave candidatas (solo letras, longitud **`>= 4`** tras normalizar y que no pertenezcan a la lista interna de *stop words* en español como `de`, `la`, `el`, `que`, `para`, etc.).
    - Si no encuentra candidatas, toma palabras alfabéticas de longitud **`>= 3`** (y como último recurso, oculta el último fragmento del texto).
    - Oculta al azar entre **1 y 2 palabras** (`min(2, max(1, floor(candidatas / 3)))`) sustituyéndolas por marcadores `[_____ #1_____]`, `[_____ #2_____]`.
@@ -76,6 +83,20 @@ Antes de comparar la respuesta del usuario con la esperada, ambos textos se norm
 
 ---
 
+## 📄 Documentos Markdown (`.md`) 100% Offline
+
+Desde la pestaña **Documentos** en la barra de navegación puedes importar y leer apuntes en formato Markdown (`.md` / `.markdown`) sin necesidad de conexión a internet:
+
+- **Persistencia local**: Los documentos importados (individuales o múltiples, mediante selector o *drag-and-drop*) se guardan en **IndexedDB** para consultarlos, buscarlos, renombrarlos o eliminarlos en cualquier momento.
+- **Renderizado enriquecido offline** (todas las librerías y fuentes se empaquetan localmente en el precaché de la PWA, sin CDNs externos):
+  - **GitHub Flavored Markdown (GFM)**: Encabezados, tablas con scroll horizontal, listas de tareas, tachado y citas.
+  - **Resaltado de sintaxis**: Bloques de código coloreados con `highlight.js`, adaptados automáticamente al modo claro y oscuro.
+  - **Fórmulas matemáticas**: Renderizado local con **KaTeX** (inline `$E = mc^2$` y en bloque `$$...$$`) con fuentes `.woff2` precacheadas.
+  - **Diagramas Mermaid**: Bloques ` ```mermaid ` renderizados localmente y sincronizados con el tema claro/oscuro activo.
+  - **Seguridad**: Sanitización HTML con **DOMPurify**.
+
+---
+
 ## 📥 Formatos de Importación de Mazos y Tarjetas
 
 La aplicación permite importar tarjetas masivamente utilizando dos formatos: **CSV / TSV** (hojas de cálculo) y **JSON** (respaldos estructurados completos).
@@ -86,10 +107,17 @@ Puedes preparar tus listas de estudio en Excel, Google Sheets o cualquier editor
 
 #### Reglas del formato:
 - **Columnas**:
-  - **Columna 1**: Frente (Pregunta o Concepto) — *Obligatorio*.
-  - **Columna 2**: Reverso (Respuesta o Explicación) — *Obligatorio*.
-  - **Columna 3**: Puntuación inicial (número entero entre `0` y `100`) — *Opcional, por defecto 0*.
-- **Fila de cabecera**: Opcional. La aplicación detecta automáticamente si la primera fila contiene encabezados como `Frente,Reverso`, `Pregunta,Respuesta`, `Concepto,Descripcion`, o `Front,Back`.
+  - **Columna 1 (`Frente`)**: Pregunta, concepto o afirmación — *Obligatorio*.
+  - **Columna 2 (`Reverso`)**: Respuesta o valor de verdad — *Obligatorio*.
+  - **Columna 3 (`Puntuacion`)**: Puntuación inicial (número entero entre `0` y `100`) — *Opcional, por defecto `0`*.
+  - **Columna 4 (`Tipo`)**: Tipo de evaluación — *Opcional, por defecto `auto`*. Valores admitidos:
+    - `auto` (alias: `automatico`)
+    - `multiple_choice` (alias: `opcion_multiple`, `multiple`, `mc`)
+    - `true_false` (alias: `falso_verdadero`, `verdadero_falso`, `vf`, `fv`, `tf`)
+    - `text` (alias: `texto`, `escribir`)
+    - `cloze` (alias: `completar`)
+  - **Columna 5 (`Opciones`)**: Opciones explícitas para `multiple_choice` separadas por el carácter pipe `|` (ej. `HTTP|HTTPS|FTP|SSH`) — *Opcional*. Si la respuesta correcta del reverso no está en la lista, se agrega automáticamente.
+- **Fila de cabecera**: Opcional. Si está presente, las columnas se detectan dinámicamente por nombre (por ejemplo, puedes usar `Frente,Reverso,Tipo,Opciones` omitiendo `Puntuacion`).
 - **Delimitadores admitidos**:
   - Coma (`,`)
   - Punto y coma (`;`)
@@ -104,15 +132,22 @@ Frente,Reverso
 ¿Qué es JavaScript?,Lenguaje de programación para dinamismo en la web
 ```
 
-#### Ejemplo 2: CSV con punto y coma y puntuación inicial (`.csv`)
+#### Ejemplo 2: CSV con tipo de evaluación, opciones múltiples y Falso/Verdadero (`.csv`)
 ```csv
-Pregunta;Respuesta;Puntuacion
-CPU;Unidad Central de Procesamiento;20
-RAM;Memoria de Acceso Aleatorio;0
-SSD;Unidad de Estado Sólido;50
+Frente,Reverso,Puntuacion,Tipo,Opciones
+¿Qué protocolo cifra el tráfico web?,HTTPS,0,multiple_choice,HTTP|HTTPS|FTP|SSH
+HTML es un lenguaje de programación.,Falso,0,true_false,
+¿Qué método HTTP obtiene recursos sin modificar el servidor?,GET,20,text,
 ```
 
-#### Ejemplo 3: Respuestas largas o con comas
+#### Ejemplo 3: CSV con punto y coma sin columna de puntuación (`.csv`)
+```csv
+Pregunta;Respuesta;Tipo;Opciones
+¿Cuál es el puerto por defecto de HTTPS?;443;opcion_multiple;80|443|22|3306
+Vue 3 usa Proxies para su sistema de reactividad.;Verdadero;vf;
+```
+
+#### Ejemplo 4: Respuestas largas o con comas
 ```csv
 Concepto,Descripcion
 "Progressive Web App (PWA)","Una aplicación construida con tecnologías web que ofrece experiencias similares a aplicaciones nativas, funcionando sin conexión."
@@ -123,7 +158,7 @@ Concepto,Descripcion
 
 ### 2. Formato JSON (Respaldo Completo)
 
-El formato JSON es ideal para exportar o importar múltiples mazos simultáneamente, preservando metadatos como descripciones, tipos de evaluación específicos y puntuaciones actuales.
+El formato JSON es ideal para exportar o importar múltiples mazos simultáneamente, preservando metadatos como descripciones, tipos de evaluación específicos, opciones explícitas de opción múltiple y puntuaciones actuales.
 
 #### Estructura completa (Múltiples mazos):
 ```json
@@ -132,7 +167,7 @@ El formato JSON es ideal para exportar o importar múltiples mazos simultáneame
   "exportedAt": "2026-10-16T12:00:00.000Z",
   "decks": [
     {
-      "name": "Vocabulario de Inglés",
+      "name": "Vocabulario y Fundamentos Web",
       "description": "Términos esenciales de tecnología",
       "cards": [
         {
@@ -142,22 +177,17 @@ El formato JSON es ideal para exportar o importar múltiples mazos simultáneame
           "customTestType": "auto"
         },
         {
-          "front": "Database",
-          "back": "Base de datos",
+          "front": "¿Qué protocolo cifra el tráfico web?",
+          "back": "HTTPS",
           "score": 50,
-          "customTestType": "multiple_choice"
-        }
-      ]
-    },
-    {
-      "name": "Historia de la Computación",
-      "description": "Hitos históricos de la informática",
-      "cards": [
+          "customTestType": "multiple_choice",
+          "options": ["HTTP", "HTTPS", "FTP", "SSH"]
+        },
         {
-          "front": "¿Quién es considerada la primera programadora de la historia?",
-          "back": "Ada Lovelace",
+          "front": "IndexedDB permite almacenar datos estructurados en el navegador sin conexión.",
+          "back": "Verdadero",
           "score": 0,
-          "customTestType": "auto"
+          "customTestType": "true_false"
         }
       ]
     }
