@@ -65,7 +65,7 @@ function submitAnswer() {
   let correct = false
   const q = currentQuestion.value
 
-  if (q.type === 'multiple_choice') {
+  if (q.type === 'multiple_choice' || q.type === 'true_false') {
     if (!selectedChoice.value) return
     correct = selectedChoice.value === q.correctAnswer
   } else if (q.type === 'text') {
@@ -104,10 +104,22 @@ function submitAnswer() {
 }
 
 function handleKeydown(e: KeyboardEvent) {
+  if (!isEvaluated.value && currentQuestion.value?.type === 'true_false') {
+    const key = e.key.toLowerCase()
+    if (key === 'v' || key === '1') {
+      selectedChoice.value = 'Verdadero'
+      return
+    }
+    if (key === 'f' || key === '2') {
+      selectedChoice.value = 'Falso'
+      return
+    }
+  }
+
   if (e.key === 'Enter' && !isEvaluated.value) {
     // Only submit if input is active or choice is selected
     if (
-      (currentQuestion.value?.type === 'multiple_choice' && selectedChoice.value) ||
+      ((currentQuestion.value?.type === 'multiple_choice' || currentQuestion.value?.type === 'true_false') && selectedChoice.value) ||
       (currentQuestion.value?.type === 'text' && textInput.value.trim()) ||
       (currentQuestion.value?.type === 'cloze')
     ) {
@@ -156,6 +168,7 @@ function getScoreBadgeClass(score: number): string {
         <div class="prompt-top-bar">
           <span class="eval-mode-tag">
             <template v-if="currentQuestion.type === 'multiple_choice'">Opción Múltiple</template>
+            <template v-else-if="currentQuestion.type === 'true_false'">Falso / Verdadero</template>
             <template v-else-if="currentQuestion.type === 'cloze'">Completar lo Restante</template>
             <template v-else>Escribir Respuesta</template>
           </span>
@@ -188,6 +201,25 @@ function getScoreBadgeClass(score: number): string {
             @click="selectedChoice = option"
           >
             <span class="choice-letter">{{ String.fromCharCode(65 + idx) }}</span>
+            <span class="choice-text">{{ option }}</span>
+          </button>
+        </div>
+
+        <!-- 1.5 True / False -->
+        <div v-else-if="currentQuestion.type === 'true_false'" class="tf-choice-options">
+          <button
+            v-for="option in (['Verdadero', 'Falso'] as const)"
+            :key="option"
+            class="choice-btn tf-choice-btn"
+            :class="{
+              'is-selected': selectedChoice === option,
+              'is-correct': isEvaluated && option === currentQuestion.correctAnswer,
+              'is-wrong': isEvaluated && selectedChoice === option && option !== currentQuestion.correctAnswer
+            }"
+            :disabled="isEvaluated"
+            @click="selectedChoice = option"
+          >
+            <span class="choice-letter">{{ option === 'Verdadero' ? 'V' : 'F' }}</span>
             <span class="choice-text">{{ option }}</span>
           </button>
         </div>
@@ -237,7 +269,7 @@ function getScoreBadgeClass(score: number): string {
           <button
             class="btn-primary btn-submit-eval"
             :disabled="
-              (currentQuestion.type === 'multiple_choice' && !selectedChoice) ||
+              ((currentQuestion.type === 'multiple_choice' || currentQuestion.type === 'true_false') && !selectedChoice) ||
               (currentQuestion.type === 'text' && !textInput.trim())
             "
             @click="submitAnswer"
@@ -417,6 +449,19 @@ function getScoreBadgeClass(score: number): string {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+}
+
+.tf-choice-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.tf-choice-btn {
+  justify-content: center;
+  padding: 1.25rem 1rem;
+  font-size: 1.1rem;
+  font-weight: 600;
 }
 
 .choice-btn {

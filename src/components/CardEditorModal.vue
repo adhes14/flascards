@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { X, Plus, Edit2 } from 'lucide-vue-next'
+import { X, Plus, Edit2, Trash2 } from 'lucide-vue-next'
 import type { Card, Deck, TestType } from '../db'
+import { normalizeTrueFalseAnswer } from '../core/evaluator'
 
 const props = defineProps<{
   card?: Card | null
@@ -18,6 +19,7 @@ const emit = defineEmits<{
     back: string
     score: number
     customTestType: TestType
+    options?: string[]
   }): void
 }>()
 
@@ -26,6 +28,7 @@ const front = ref('')
 const back = ref('')
 const score = ref(0)
 const customTestType = ref<TestType>('auto')
+const customOptions = ref<string[]>([])
 const error = ref('')
 
 watch(() => props.card, (newCard) => {
@@ -35,15 +38,34 @@ watch(() => props.card, (newCard) => {
     back.value = newCard.back
     score.value = newCard.score
     customTestType.value = newCard.customTestType || 'auto'
+    customOptions.value = newCard.options ? [...newCard.options] : []
   } else {
     selectedDeckId.value = props.defaultDeckId || (props.decks[0]?.id ?? 0)
     front.value = ''
     back.value = ''
     score.value = 0
     customTestType.value = 'auto'
+    customOptions.value = []
   }
   error.value = ''
 }, { immediate: true })
+
+watch(customTestType, (newType) => {
+  if (newType === 'true_false') {
+    const trimmed = back.value.trim()
+    if (trimmed !== 'Verdadero' && trimmed !== 'Falso') {
+      back.value = trimmed ? normalizeTrueFalseAnswer(trimmed) : 'Verdadero'
+    }
+  }
+})
+
+function addOptionField() {
+  customOptions.value.push('')
+}
+
+function removeOptionField(idx: number) {
+  customOptions.value.splice(idx, 1)
+}
 
 function handleSave() {
   if (!selectedDeckId.value) {
@@ -59,13 +81,24 @@ function handleSave() {
     return
   }
 
+  const finalBack =
+    customTestType.value === 'true_false'
+      ? normalizeTrueFalseAnswer(back.value)
+      : back.value.trim()
+
+  const cleanedOptions =
+    customTestType.value === 'multiple_choice'
+      ? customOptions.value.map(o => o.trim()).filter(Boolean)
+      : undefined
+
   emit('save', {
     id: props.card?.id,
     deckId: selectedDeckId.value,
     front: front.value.trim(),
-    back: back.value.trim(),
+    back: finalBack,
     score: Math.max(0, Math.min(100, Number(score.value) || 0)),
-    customTestType: customTestType.value
+    customTestType: customTestType.value,
+    options: cleanedOptions && cleanedOptions.length > 0 ? cleanedOptions : undefined
   })
 }
 </script>
@@ -108,8 +141,29 @@ function handleSave() {
 
         <!-- Back -->
         <div class="form-group">
-          <label class="form-label">Reverso: Descripción o Respuesta *</label>
+          <label class="form-label">
+            {{ customTestType === 'true_false' ? 'Respuesta correcta (Falso / Verdadero) *' : 'Reverso: Descripción o Respuesta *' }}
+          </label>
+          <div v-if="customTestType === 'true_false'" class="tf-toggle-row">
+            <button
+              type="button"
+              class="tf-toggle-btn"
+              :class="{ active: back === 'Verdadero' }"
+              @click="back = 'Verdadero'"
+            >
+              Verdadero
+            </button>
+            <button
+              type="button"
+              class="tf-toggle-btn"
+              :class="{ active: back === 'Falso' }"
+              @click="back = 'Falso'"
+            >
+              Falso
+            </button>
+          </div>
           <textarea
+            v-else
             v-model="back"
             rows="4"
             placeholder="Ej. Una función que conserva el acceso a su ámbito léxico externo incluso después de que la función externa haya finalizado."
@@ -123,6 +177,7 @@ function handleSave() {
             <select v-model="customTestType">
               <option value="auto">Automático e inteligente</option>
               <option value="multiple_choice">Opción múltiple</option>
+              <option value="true_false">Falso / Verdadero</option>
               <option value="text">Escribir respuesta</option>
               <option value="cloze">Completar lo restante</option>
             </select>
@@ -137,6 +192,38 @@ function handleSave() {
                 min="0"
                 max="100"
               />
+            </div>
+          </div>
+        </div>
+
+        <!-- Explicit Multiple Choice Options -->
+        <div v-if="customTestType === 'multiple_choice'" class="form-group options-section">
+          <div class="options-header">
+            <label class="form-label">Opciones personalizadas (opcional)</label>
+            <button type="button" class="btn-add-option" @click="addOptionField">
+              <Plus :size="15" />
+              <span>Agregar opción</span>
+            </button>
+          </div>
+          <p class="options-hint">
+            La respuesta del reverso se incluirá automáticamente si no está en la lista. Si se deja vacío, se tomarán distractores de otras tarjetas del mazo.
+          </p>
+
+          <div v-if="customOptions.length > 0" class="options-list">
+            <div v-for="(_, idx) in customOptions" :key="idx" class="option-row">
+              <input
+                v-model="customOptions[idx]"
+                type="text"
+                :placeholder="`Opción ${idx + 1}`"
+              />
+              <button
+                type="button"
+                class="btn-remove-option"
+                @click="removeOptionField(idx)"
+                title="Eliminar opción"
+              >
+                <Trash2 :size="16" />
+              </button>
             </div>
           </div>
         </div>
@@ -222,6 +309,87 @@ function handleSave() {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.tf-toggle-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.tf-toggle-btn {
+  padding: 0.7rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-surface);
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.tf-toggle-btn:hover {
+  border-color: var(--primary);
+}
+
+.tf-toggle-btn.active {
+  background-color: var(--primary-light);
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+
+.options-section {
+  background-color: var(--bg-surface-hover);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 0.9rem 1rem;
+}
+
+.options-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.btn-add-option {
+  font-size: 0.825rem;
+  color: var(--primary);
+  padding: 0.25rem 0.55rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--primary);
+}
+
+.btn-add-option:hover {
+  background-color: var(--primary-light);
+}
+
+.options-hint {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-bottom: 0.4rem;
+}
+
+.options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.option-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.btn-remove-option {
+  color: var(--text-muted);
+  padding: 0.45rem;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+
+.btn-remove-option:hover {
+  background-color: var(--danger-bg);
+  color: var(--danger);
 }
 
 .form-error {

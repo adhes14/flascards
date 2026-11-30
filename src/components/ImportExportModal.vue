@@ -180,7 +180,7 @@ function handleExportJSON() {
           <div class="file-drop-zone">
             <Upload :size="32" class="upload-icon" />
             <p class="drop-title">Selecciona un archivo <strong>CSV</strong>, <strong>TSV</strong> o <strong>JSON</strong></p>
-            <p class="drop-subtitle">Formato CSV: Frente, Reverso, [Puntuación]</p>
+            <p class="drop-subtitle">Formato CSV: Frente, Reverso, [Puntuación], [Tipo], [Opciones separadas por |]</p>
             <input
               type="file"
               accept=".csv,.tsv,.txt,.json"
@@ -233,8 +233,14 @@ function handleExportJSON() {
             <div class="preview-box">
               <span class="preview-title">Vista previa (primeras 3 tarjetas):</span>
               <div v-for="(card, i) in previewCards.slice(0, 3)" :key="i" class="preview-card-item">
-                <strong>P:</strong> {{ card.front }} <br />
-                <span class="text-muted"><strong>R:</strong> {{ card.back }}</span>
+                <div><strong>P:</strong> {{ card.front }}</div>
+                <div class="text-muted"><strong>R:</strong> {{ card.back }}</div>
+                <div class="preview-meta">
+                  <span class="preview-type-pill">Tipo: {{ card.customTestType || 'auto' }}</span>
+                  <span v-if="card.options?.length" class="preview-options-pill">
+                    Opciones: {{ card.options.join(' | ') }}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -463,6 +469,23 @@ function handleExportJSON() {
 .preview-card-item:last-child {
   border-bottom: none;
   padding-bottom: 0;
+}
+
+.preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+}
+
+.preview-type-pill,
+.preview-options-pill {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
 }
 
 /* Export Tab */

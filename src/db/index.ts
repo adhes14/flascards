@@ -8,7 +8,7 @@ export interface Deck {
   updatedAt: number
 }
 
-export type TestType = 'auto' | 'multiple_choice' | 'text' | 'cloze'
+export type TestType = 'auto' | 'multiple_choice' | 'text' | 'cloze' | 'true_false'
 
 export interface Card {
   id?: number
@@ -17,21 +17,37 @@ export interface Card {
   back: string
   score: number // 0 to 100
   customTestType?: TestType
+  options?: string[] // Explicit options for multiple_choice
   createdAt: number
   lastReviewedAt?: number
   timesReviewed: number
   timesCorrect: number
 }
 
+export interface MarkdownDocument {
+  id?: number
+  title: string
+  filename: string
+  content: string
+  createdAt: number
+  updatedAt: number
+}
+
 export class FlashcardsDB extends Dexie {
   decks!: Table<Deck, number>
   cards!: Table<Card, number>
+  documents!: Table<MarkdownDocument, number>
 
   constructor() {
     super('FlashcardsDatabase')
     this.version(1).stores({
       decks: '++id, name, createdAt, updatedAt',
       cards: '++id, deckId, score, createdAt, lastReviewedAt'
+    })
+    this.version(2).stores({
+      decks: '++id, name, createdAt, updatedAt',
+      cards: '++id, deckId, score, createdAt, lastReviewedAt',
+      documents: '++id, title, createdAt, updatedAt'
     })
   }
 }

@@ -1,7 +1,7 @@
 import type { Card } from '../db'
 import { normalizeText } from './normalizer'
 
-export type ResolvedTestType = 'multiple_choice' | 'text' | 'cloze'
+export type ResolvedTestType = 'multiple_choice' | 'text' | 'cloze' | 'true_false'
 
 export interface MultipleChoicePayload {
   type: 'multiple_choice'
@@ -24,10 +24,58 @@ export interface ClozePayload {
   }>
 }
 
+export interface TrueFalsePayload {
+  type: 'true_false'
+  correctAnswer: 'Verdadero' | 'Falso'
+}
+
 export type EvaluationQuestion =
   | MultipleChoicePayload
   | TextPayload
   | ClozePayload
+  | TrueFalsePayload
+
+/**
+ * Normalizes a true/false answer string to canonical 'Verdadero' or 'Falso'.
+ */
+export function normalizeTrueFalseAnswer(value: string): 'Verdadero' | 'Falso' {
+  const norm = normalizeText(value)
+  if (['verdadero', 'true', 'v', 'si', '1', 'yes', 't'].includes(norm)) {
+    return 'Verdadero'
+  }
+  if (['falso', 'false', 'f', 'no', '0'].includes(norm)) {
+    return 'Falso'
+  }
+  return norm.startsWith('v') || norm.startsWith('t') ? 'Verdadero' : 'Falso'
+}
+
+/**
+ * Returns deduplicated custom options for a card, ensuring card.back is included.
+ */
+function buildExplicitMultipleChoiceOptions(card: Card): string[] {
+  if (!card.options || card.options.length === 0) return []
+
+  const correct = card.back.trim()
+  const normCorrect = normalizeText(correct)
+  const seen = new Set<string>()
+  const result: string[] = []
+
+  for (const rawOpt of card.options) {
+    const trimmed = rawOpt.trim()
+    if (!trimmed) continue
+    const norm = normalizeText(trimmed)
+    if (!seen.has(norm)) {
+      seen.add(norm)
+      result.push(trimmed)
+    }
+  }
+
+  if (correct && !seen.has(normCorrect)) {
+    result.push(correct)
+  }
+
+  return result
+}
 
 const SPANISH_STOP_WORDS = new Set([
   'de', 'la', 'el', 'en', 'y', 'a', 'los', 'del', 'se', 'las', 'por', 'un',
@@ -40,11 +88,18 @@ const SPANISH_STOP_WORDS = new Set([
 ])
 
 /**
- * Determines whether a test should be multiple_choice, text, or cloze.
+ * Determines whether a test should be multiple_choice, text, cloze, or true_false.
  */
 export function determineTestType(card: Card, pool: Card[]): ResolvedTestType {
   if (card.customTestType && card.customTestType !== 'auto') {
+    if (card.customTestType === 'true_false') {
+      return 'true_false'
+    }
     if (card.customTestType === 'multiple_choice') {
+      const explicitOptions = buildExplicitMultipleChoiceOptions(card)
+      if (explicitOptions.length >= 2) {
+        return 'multiple_choice'
+      }
       const distinctOtherAnswers = getDistinctOtherAnswers(card, pool)
       if (distinctOtherAnswers.length >= 3) {
         return 'multiple_choice'
@@ -95,7 +150,24 @@ function getDistinctOtherAnswers(card: Card, pool: Card[]): string[] {
 export function buildEvaluationQuestion(card: Card, pool: Card[]): EvaluationQuestion {
   const testType = determineTestType(card, pool)
 
+  if (testType === 'true_false') {
+    return {
+      type: 'true_false',
+      correctAnswer: normalizeTrueFalseAnswer(card.back)
+    }
+  }
+
   if (testType === 'multiple_choice') {
+    const explicitOptions = buildExplicitMultipleChoiceOptions(card)
+    if (explicitOptions.length >= 2) {
+      const shuffled = [...explicitOptions].sort(() => Math.random() - 0.5)
+      return {
+        type: 'multiple_choice',
+        options: shuffled,
+        correctAnswer: card.back.trim()
+      }
+    }
+
     const otherAnswers = getDistinctOtherAnswers(card, pool)
     // Shuffle distractors and pick 3
     const shuffledOthers = [...otherAnswers].sort(() => Math.random() - 0.5)

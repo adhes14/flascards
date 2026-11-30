@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { Sparkles, Moon, Sun, ArrowLeft, FileDown } from 'lucide-vue-next'
+import { Sparkles, Moon, Sun, ArrowLeft, FileDown, Layers, FileText } from 'lucide-vue-next'
 
 const props = defineProps<{
-  currentView: 'decks' | 'deck-detail' | 'study' | 'eval'
+  currentView: 'decks' | 'deck-detail' | 'study' | 'eval' | 'documents'
   currentDeckName?: string
 }>()
 
 const emit = defineEmits<{
-  (e: 'navigate', view: 'decks'): void
+  (e: 'navigate', view: 'decks' | 'documents'): void
   (e: 'open-import-export'): void
 }>()
 
@@ -38,7 +38,7 @@ function toggleTheme() {
     <div class="navbar-container">
       <div class="navbar-left">
         <button
-          v-if="currentView !== 'decks'"
+          v-if="currentView !== 'decks' && currentView !== 'documents'"
           class="nav-back-btn"
           @click="emit('navigate', 'decks')"
           title="Volver a la lista de mazos"
@@ -53,11 +53,30 @@ function toggleTheme() {
           </div>
           <div class="brand-text">
             <span class="brand-title">Flashcards</span>
-            <span v-if="currentDeckName && currentView !== 'decks'" class="brand-deck-tag">
+            <span v-if="currentDeckName && currentView !== 'decks' && currentView !== 'documents'" class="brand-deck-tag">
               / {{ currentDeckName }}
             </span>
           </div>
         </div>
+
+        <nav class="nav-tabs" aria-label="Secciones principales">
+          <button
+            class="nav-tab-btn"
+            :class="{ active: currentView !== 'documents' }"
+            @click="emit('navigate', 'decks')"
+          >
+            <Layers :size="16" />
+            <span class="btn-text">Mazos</span>
+          </button>
+          <button
+            class="nav-tab-btn"
+            :class="{ active: currentView === 'documents' }"
+            @click="emit('navigate', 'documents')"
+          >
+            <FileText :size="16" />
+            <span class="btn-text">Documentos</span>
+          </button>
+        </nav>
       </div>
 
       <div class="navbar-right">
@@ -152,6 +171,33 @@ function toggleTheme() {
   font-size: 0.95rem;
   margin-left: 0.35rem;
   font-weight: 500;
+}
+
+.nav-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: 0.5rem;
+  padding-left: 0.75rem;
+  border-left: 1px solid var(--border-color);
+}
+
+.nav-tab-btn {
+  padding: 0.42rem 0.75rem;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.nav-tab-btn:hover {
+  color: var(--text-main);
+  background-color: var(--bg-surface-hover);
+}
+
+.nav-tab-btn.active {
+  background-color: var(--primary-light);
+  color: var(--primary-text);
+  font-weight: 600;
 }
 
 .navbar-right {

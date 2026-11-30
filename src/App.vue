@@ -1,24 +1,26 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { db, seedSampleDataIfNeeded, type Deck, type Card, type TestType } from './db'
+import { db, seedSampleDataIfNeeded, type Deck, type Card, type TestType, type MarkdownDocument } from './db'
 import type { ParsedCardItem } from './core/io'
 import Navbar from './components/Navbar.vue'
 import DeckList from './components/DeckList.vue'
 import DeckDetail from './components/DeckDetail.vue'
 import StudySession from './components/StudySession.vue'
 import EvaluationSession from './components/EvaluationSession.vue'
+import DocumentsView from './components/DocumentsView.vue'
 import DeckEditorModal from './components/DeckEditorModal.vue'
 import CardEditorModal from './components/CardEditorModal.vue'
 import ImportExportModal from './components/ImportExportModal.vue'
 
 // Main Navigation
-type ViewState = 'decks' | 'deck-detail' | 'study' | 'eval'
+type ViewState = 'decks' | 'deck-detail' | 'study' | 'eval' | 'documents'
 const currentView = ref<ViewState>('decks')
 const activeDeckId = ref<number | 'all' | null>(null)
 
 // Data State
 const decks = ref<Deck[]>([])
 const cards = ref<Card[]>([])
+const documents = ref<MarkdownDocument[]>([])
 const isLoading = ref<boolean>(true)
 
 // Modals State
@@ -34,6 +36,7 @@ const isImportExportModalOpen = ref(false)
 async function refreshData() {
   decks.value = await db.decks.toArray()
   cards.value = await db.cards.toArray()
+  documents.value = await db.documents.toArray()
 }
 
 onMounted(async () => {
@@ -164,6 +167,7 @@ async function handleSaveCard(payload: {
   back: string
   score: number
   customTestType: TestType
+  options?: string[]
 }) {
   if (payload.id) {
     await db.cards.update(payload.id, {
@@ -171,7 +175,8 @@ async function handleSaveCard(payload: {
       front: payload.front,
       back: payload.back,
       score: payload.score,
-      customTestType: payload.customTestType
+      customTestType: payload.customTestType,
+      options: payload.options
     })
   } else {
     await db.cards.add({
@@ -180,6 +185,7 @@ async function handleSaveCard(payload: {
       back: payload.back,
       score: payload.score,
       customTestType: payload.customTestType,
+      options: payload.options,
       createdAt: Date.now(),
       timesReviewed: 0,
       timesCorrect: 0
@@ -232,6 +238,7 @@ async function handleImportedCards(payload: { deckName: string; deckId?: number;
     back: c.back,
     score: c.score ?? 0,
     customTestType: c.customTestType || 'auto',
+    options: c.options,
     createdAt: Date.now(),
     timesReviewed: 0,
     timesCorrect: 0
@@ -256,6 +263,7 @@ async function handleImportedJSON(payload: { decks: Array<{ name: string; descri
       back: c.back,
       score: c.score ?? 0,
       customTestType: c.customTestType || 'auto',
+      options: c.options,
       createdAt: Date.now(),
       timesReviewed: 0,
       timesCorrect: 0
@@ -264,6 +272,35 @@ async function handleImportedJSON(payload: { decks: Array<{ name: string; descri
     await db.cards.bulkAdd(cardsToAdd)
   }
 
+  await refreshData()
+}
+
+// Markdown Documents CRUD
+async function handleImportMarkdownFiles(files: Array<{ title: string; filename: string; content: string }>) {
+  const now = Date.now()
+  const docsToAdd: Omit<MarkdownDocument, 'id'>[] = files.map((f, idx) => ({
+    title: f.title,
+    filename: f.filename,
+    content: f.content,
+    createdAt: now + idx,
+    updatedAt: now + idx
+  }))
+  await db.documents.bulkAdd(docsToAdd)
+  await refreshData()
+}
+
+async function handleRenameDocument(payload: { id: number; title: string }) {
+  await db.documents.update(payload.id, {
+    title: payload.title,
+    updatedAt: Date.now()
+  })
+  await refreshData()
+}
+
+async function handleDeleteDocument(id: number) {
+  const confirmDelete = window.confirm('¿Deseas eliminar este documento Markdown?')
+  if (!confirmDelete) return
+  await db.documents.delete(id)
   await refreshData()
 }
 </script>
@@ -324,6 +361,15 @@ async function handleImportedJSON(payload: { decks: Array<{ name: string; descri
         :cards="activeSessionCards"
         @exit="exitSession"
         @update-card-score="handleUpdateCardScore"
+      />
+
+      <!-- 5. Markdown Documents View -->
+      <DocumentsView
+        v-else-if="currentView === 'documents'"
+        :documents="documents"
+        @import-files="handleImportMarkdownFiles"
+        @rename-doc="handleRenameDocument"
+        @delete-doc="handleDeleteDocument"
       />
     </main>
 

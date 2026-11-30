@@ -40,4 +40,98 @@ describe('I/O import and export', () => {
     expect(parsed.decks[0].cards[0].front).toBe('JS')
     expect(parsed.decks[0].cards[0].score).toBe(15)
   })
+
+  it('parses CSV with Tipo and Opciones columns (with and without Puntuacion)', () => {
+    const csv = [
+      'Frente,Reverso,Puntuacion,Tipo,Opciones',
+      '¿Protocolo seguro?,HTTPS,10,multiple_choice,HTTP|HTTPS|FTP|SSH',
+      '¿HTML es un lenguaje de programación?,false,0,true_false,',
+      'Define DOM,Document Object Model,20,texto,'
+    ].join('\n')
+
+    const parsed = parseCSV(csv)
+    expect(parsed.length).toBe(3)
+
+    expect(parsed[0].customTestType).toBe('multiple_choice')
+    expect(parsed[0].options).toEqual(['HTTP', 'HTTPS', 'FTP', 'SSH'])
+
+    expect(parsed[1].customTestType).toBe('true_false')
+    expect(parsed[1].back).toBe('Falso')
+
+    expect(parsed[2].customTestType).toBe('text')
+  })
+
+  it('parses CSV without score column when header specifies Tipo and Opciones', () => {
+    const csv = [
+      'Pregunta;Respuesta;Tipo;Opciones',
+      '¿Capital de Japón?;Tokio;opcion_multiple;Seúl|Tokio|Pekín'
+    ].join('\n')
+
+    const parsed = parseCSV(csv)
+    expect(parsed.length).toBe(1)
+    expect(parsed[0].customTestType).toBe('multiple_choice')
+    expect(parsed[0].options).toEqual(['Seúl', 'Tokio', 'Pekín'])
+  })
+
+  it('exports and re-imports CSV preserving Tipo and Opciones symmetrically', () => {
+    const cards: Card[] = [
+      {
+        id: 1,
+        deckId: 1,
+        front: '¿Puerto HTTP?',
+        back: '80',
+        score: 40,
+        customTestType: 'multiple_choice',
+        options: ['80', '443', '22'],
+        createdAt: 0,
+        timesReviewed: 0,
+        timesCorrect: 0
+      },
+      {
+        id: 2,
+        deckId: 1,
+        front: '¿Vue 3 usa Proxies?',
+        back: 'Verdadero',
+        score: 80,
+        customTestType: 'true_false',
+        createdAt: 0,
+        timesReviewed: 0,
+        timesCorrect: 0
+      }
+    ]
+
+    const csv = exportDeckToCSV(cards)
+    expect(csv).toContain('Frente,Reverso,Puntuacion,Tipo,Opciones')
+
+    const reparsed = parseCSV(csv)
+    expect(reparsed.length).toBe(2)
+    expect(reparsed[0].customTestType).toBe('multiple_choice')
+    expect(reparsed[0].options).toEqual(['80', '443', '22'])
+    expect(reparsed[1].customTestType).toBe('true_false')
+    expect(reparsed[1].back).toBe('Verdadero')
+  })
+
+  it('preserves customTestType and options in JSON export and import', () => {
+    const deck: Deck = { id: 1, name: 'Redes', createdAt: 0, updatedAt: 0 }
+    const cards: Card[] = [
+      {
+        id: 1,
+        deckId: 1,
+        front: '¿Capa TCP?',
+        back: 'Transporte',
+        score: 30,
+        customTestType: 'multiple_choice',
+        options: ['Red', 'Transporte', 'Aplicación'],
+        createdAt: 0,
+        timesReviewed: 0,
+        timesCorrect: 0
+      }
+    ]
+
+    const json = exportToJSON([{ deck, cards }])
+    const parsed = parseJSON(json)
+
+    expect(parsed.decks[0].cards[0].customTestType).toBe('multiple_choice')
+    expect(parsed.decks[0].cards[0].options).toEqual(['Red', 'Transporte', 'Aplicación'])
+  })
 })

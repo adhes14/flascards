@@ -48,6 +48,21 @@ function getScoreBadgeClass(score: number): string {
   return 'badge-low'
 }
 
+function formatTestType(type?: Card['customTestType']): string {
+  switch (type) {
+    case 'multiple_choice':
+      return 'Opción múltiple'
+    case 'true_false':
+      return 'Falso / Verdadero'
+    case 'text':
+      return 'Escribir'
+    case 'cloze':
+      return 'Completar'
+    default:
+      return 'Automático'
+  }
+}
+
 function handleExportCSV() {
   const csv = exportDeckToCSV(props.cards)
   const filename = `${props.deck.name.replace(/\s+/g, '_')}_flashcards.csv`
@@ -149,7 +164,10 @@ function handleExportCSV() {
               {{ card.score }} / 100 pts
             </span>
             <span v-if="card.customTestType && card.customTestType !== 'auto'" class="type-tag">
-              {{ card.customTestType }}
+              {{ formatTestType(card.customTestType) }}
+              <template v-if="card.customTestType === 'multiple_choice' && card.options?.length">
+                ({{ card.options.length }} opc.)
+              </template>
             </span>
           </div>
 
