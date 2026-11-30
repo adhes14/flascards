@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { X, Upload, Download, FileSpreadsheet, FileJson, Check, AlertCircle } from 'lucide-vue-next'
+import { computed, ref, watch } from 'vue'
+import { X, Upload, Download, FileSpreadsheet, FileJson, Check, AlertCircle, Loader2 } from 'lucide-vue-next'
 import type { Deck, Card } from '../db'
 import { parseCSV, parseJSON, exportDeckToCSV, exportToJSON, downloadFile, type ParsedCardItem } from '../core/io'
 
 const props = defineProps<{
   decks: Deck[]
   allCards: Card[]
+  isImporting?: boolean
+  externalError?: string
 }>()
 
 const emit = defineEmits<{
   (e: 'close'): void
+  (e: 'clear-error'): void
   (e: 'imported-cards', payload: {
     deckName: string
     deckId?: number
@@ -22,32 +25,54 @@ const emit = defineEmits<{
 const activeTab = ref<'import' | 'export'>('import')
 
 // Import state
-const importMode = ref<'existing-deck' | 'new-deck'>('existing-deck')
+const importMode = ref<'existing-deck' | 'new-deck'>(props.decks.length > 0 ? 'existing-deck' : 'new-deck')
 const targetDeckId = ref<number>(props.decks[0]?.id ?? 0)
 const newDeckName = ref('')
+const selectedFileName = ref('')
+const isParsingFile = ref(false)
 const previewCards = ref<ParsedCardItem[]>([])
 const importFormat = ref<'csv' | 'json' | null>(null)
 const jsonPayload = ref<ReturnType<typeof parseJSON> | null>(null)
 const importError = ref('')
 const importSuccess = ref('')
 
+const displayedError = computed(() => importError.value || props.externalError || '')
+const isBusy = computed(() => Boolean(props.isImporting || isParsingFile.value))
+
+watch(
+  () => props.decks,
+  (newDecks) => {
+    if (newDecks.length === 0) {
+      importMode.value = 'new-deck'
+      targetDeckId.value = 0
+    } else if (!newDecks.some(d => d.id === targetDeckId.value)) {
+      targetDeckId.value = newDecks[0]?.id ?? 0
+    }
+  }
+)
+
 // Export state
 const exportScope = ref<number | 'all'>('all')
 
 async function handleFileUpload(e: Event) {
+  emit('clear-error')
   importError.value = ''
   importSuccess.value = ''
   previewCards.value = []
   jsonPayload.value = null
+  importFormat.value = null
 
   const target = e.target as HTMLInputElement
   const file = target.files?.[0]
   if (!file) return
 
-  const text = await file.text()
-  const lowerName = file.name.toLowerCase()
+  selectedFileName.value = file.name
+  isParsingFile.value = true
 
   try {
+    const text = await file.text()
+    const lowerName = file.name.toLowerCase()
+
     if (lowerName.endsWith('.json')) {
       importFormat.value = 'json'
       const parsed = parseJSON(text)
@@ -61,26 +86,40 @@ async function handleFileUpload(e: Event) {
         throw new Error('No se detectaron filas válidas de tarjetas en el archivo CSV.')
       }
       previewCards.value = parsed
-      importSuccess.value = `${parsed.length} tarjetas detectadas en el archivo.`
+      const mcCount = parsed.filter(c => c.customTestType === 'multiple_choice').length
+      const tfCount = parsed.filter(c => c.customTestType === 'true_false').length
+      const breakdownParts = [
+        mcCount > 0 ? `${mcCount} de opción múltiple` : '',
+        tfCount > 0 ? `${tfCount} de F/V` : ''
+      ].filter(Boolean)
+      const breakdown = breakdownParts.length > 0 ? ` (${breakdownParts.join(', ')})` : ''
+      importSuccess.value = `${parsed.length} tarjetas detectadas en el archivo${breakdown}.`
       if (!newDeckName.value) {
         newDeckName.value = file.name.replace(/\.[^/.]+$/, '')
       }
     }
   } catch (err: any) {
-    importError.value = err.message || 'Error al procesar el archivo.'
+    importFormat.value = null
+    importError.value = err?.message || 'Error al procesar el archivo.'
+  } finally {
+    isParsingFile.value = false
+    target.value = ''
   }
 }
 
 function confirmImport() {
+  if (isBusy.value) return
+  emit('clear-error')
+  importError.value = ''
+
   if (importFormat.value === 'json' && jsonPayload.value) {
     emit('imported-json', jsonPayload.value)
-    emit('close')
     return
   }
 
   if (previewCards.value.length === 0) return
 
-  if (importMode.value === 'new-deck') {
+  if (importMode.value === 'new-deck' || props.decks.length === 0) {
     if (!newDeckName.value.trim()) {
       importError.value = 'Por favor ingresa un nombre para el nuevo mazo.'
       return
@@ -97,8 +136,6 @@ function confirmImport() {
       cards: previewCards.value
     })
   }
-
-  emit('close')
 }
 
 function handleExportCSV() {
@@ -146,13 +183,14 @@ function handleExportJSON() {
 </script>
 
 <template>
-  <div class="modal-overlay" @click.self="emit('close')">
+  <div class="modal-overlay" @click.self="!isBusy && emit('close')">
     <div class="modal-content modal-large">
       <div class="modal-header">
         <div class="tab-buttons">
           <button
             class="tab-btn"
             :class="{ active: activeTab === 'import' }"
+            :disabled="isBusy"
             @click="activeTab = 'import'"
           >
             <Upload :size="18" />
@@ -162,6 +200,7 @@ function handleExportJSON() {
           <button
             class="tab-btn"
             :class="{ active: activeTab === 'export' }"
+            :disabled="isBusy"
             @click="activeTab = 'export'"
           >
             <Download :size="18" />
@@ -169,7 +208,7 @@ function handleExportJSON() {
           </button>
         </div>
 
-        <button class="btn-close" @click="emit('close')">
+        <button class="btn-close" :disabled="isBusy" @click="emit('close')">
           <X :size="20" />
         </button>
       </div>
@@ -177,21 +216,27 @@ function handleExportJSON() {
       <div class="modal-body">
         <!-- 1. IMPORT TAB -->
         <div v-if="activeTab === 'import'" class="tab-pane">
-          <div class="file-drop-zone">
-            <Upload :size="32" class="upload-icon" />
-            <p class="drop-title">Selecciona un archivo <strong>CSV</strong>, <strong>TSV</strong> o <strong>JSON</strong></p>
+          <div class="file-drop-zone" :class="{ 'is-disabled': isBusy }">
+            <Loader2 v-if="isParsingFile" :size="32" class="upload-icon spin" />
+            <Upload v-else :size="32" class="upload-icon" />
+            <p class="drop-title">
+              <template v-if="isParsingFile">Leyendo archivo...</template>
+              <template v-else-if="selectedFileName">Archivo: <strong>{{ selectedFileName }}</strong></template>
+              <template v-else>Selecciona un archivo <strong>CSV</strong>, <strong>TSV</strong> o <strong>JSON</strong></template>
+            </p>
             <p class="drop-subtitle">Formato CSV: Frente, Reverso, [Puntuación], [Tipo], [Opciones separadas por |]</p>
             <input
               type="file"
               accept=".csv,.tsv,.txt,.json"
               class="file-input"
+              :disabled="isBusy"
               @change="handleFileUpload"
             />
           </div>
 
-          <div v-if="importError" class="status-msg error-msg">
+          <div v-if="displayedError" class="status-msg error-msg" role="alert">
             <AlertCircle :size="18" />
-            <span>{{ importError }}</span>
+            <span>{{ displayedError }}</span>
           </div>
 
           <div v-if="importSuccess" class="status-msg success-msg">
@@ -291,17 +336,18 @@ function handleExportJSON() {
       </div>
 
       <div class="modal-footer">
-        <button class="btn-secondary" @click="emit('close')">
+        <button class="btn-secondary" :disabled="isBusy" @click="emit('close')">
           Cerrar
         </button>
 
         <button
           v-if="activeTab === 'import'"
           class="btn-primary"
-          :disabled="previewCards.length === 0 && !jsonPayload"
+          :disabled="(previewCards.length === 0 && !jsonPayload) || isBusy"
           @click="confirmImport"
         >
-          <span>Confirmar e Importar</span>
+          <Loader2 v-if="isImporting" :size="16" class="spin" />
+          <span>{{ isImporting ? 'Importando...' : 'Confirmar e Importar' }}</span>
         </button>
       </div>
     </div>
@@ -372,6 +418,24 @@ function handleExportJSON() {
 
 .file-drop-zone:hover {
   border-color: var(--primary);
+}
+
+.file-drop-zone.is-disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .upload-icon {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { db, seedSampleDataIfNeeded, type Deck, type Card, type TestType, type MarkdownDocument } from './db'
-import type { ParsedCardItem } from './core/io'
+import { toPlainCardRecords, type ExportData, type ParsedCardItem } from './core/io'
 import Navbar from './components/Navbar.vue'
 import DeckList from './components/DeckList.vue'
 import DeckDetail from './components/DeckDetail.vue'
@@ -32,6 +32,29 @@ const editingCard = ref<Card | null>(null)
 const cardDefaultDeckId = ref<number | undefined>(undefined)
 
 const isImportExportModalOpen = ref(false)
+const isImporting = ref(false)
+const importError = ref('')
+const statusBanner = ref<{ type: 'success' | 'error'; text: string } | null>(null)
+let statusBannerTimer: ReturnType<typeof setTimeout> | null = null
+
+function showStatusBanner(type: 'success' | 'error', text: string) {
+  statusBanner.value = { type, text }
+  if (statusBannerTimer) clearTimeout(statusBannerTimer)
+  statusBannerTimer = setTimeout(() => {
+    statusBanner.value = null
+  }, 6000)
+}
+
+function openImportExportModal() {
+  importError.value = ''
+  isImportExportModalOpen.value = true
+}
+
+function closeImportExportModal() {
+  if (isImporting.value) return
+  importError.value = ''
+  isImportExportModalOpen.value = false
+}
 
 async function refreshData() {
   decks.value = await db.decks.toArray()
@@ -169,6 +192,8 @@ async function handleSaveCard(payload: {
   customTestType: TestType
   options?: string[]
 }) {
+  const cleanOptions = payload.options ? payload.options.map(o => String(o)) : undefined
+
   if (payload.id) {
     await db.cards.update(payload.id, {
       deckId: payload.deckId,
@@ -176,7 +201,7 @@ async function handleSaveCard(payload: {
       back: payload.back,
       score: payload.score,
       customTestType: payload.customTestType,
-      options: payload.options
+      options: cleanOptions
     })
   } else {
     await db.cards.add({
@@ -185,7 +210,7 @@ async function handleSaveCard(payload: {
       back: payload.back,
       score: payload.score,
       customTestType: payload.customTestType,
-      options: payload.options,
+      options: cleanOptions,
       createdAt: Date.now(),
       timesReviewed: 0,
       timesCorrect: 0
@@ -220,59 +245,90 @@ async function handleUpdateCardScore(payload: { cardId: number; newScore: number
 }
 
 // Import Handlers
-async function handleImportedCards(payload: { deckName: string; deckId?: number; cards: ParsedCardItem[] }) {
-  let targetId = payload.deckId
-
-  if (!targetId) {
-    targetId = await db.decks.add({
-      name: payload.deckName,
-      description: 'Mazo importado desde archivo',
-      createdAt: Date.now(),
-      updatedAt: Date.now()
-    })
+function formatImportError(err: unknown): string {
+  if (err && typeof err === 'object') {
+    const anyErr = err as { name?: string; message?: string; failures?: unknown[] }
+    if (anyErr.name === 'QuotaExceededError') {
+      return 'No hay espacio suficiente en el almacenamiento local del navegador para completar la importación.'
+    }
+    if (anyErr.message) {
+      return `No se pudo completar la importación: ${anyErr.message}`
+    }
   }
-
-  const newCards: Omit<Card, 'id'>[] = payload.cards.map(c => ({
-    deckId: targetId!,
-    front: c.front,
-    back: c.back,
-    score: c.score ?? 0,
-    customTestType: c.customTestType || 'auto',
-    options: c.options,
-    createdAt: Date.now(),
-    timesReviewed: 0,
-    timesCorrect: 0
-  }))
-
-  await db.cards.bulkAdd(newCards)
-  await refreshData()
+  return 'Ocurrió un error inesperado al guardar las tarjetas en la base de datos local.'
 }
 
-async function handleImportedJSON(payload: { decks: Array<{ name: string; description?: string; cards: Array<any> }> }) {
-  for (const d of payload.decks) {
-    const deckId = await db.decks.add({
-      name: d.name,
-      description: d.description,
-      createdAt: Date.now(),
-      updatedAt: Date.now()
+async function runImportTask(task: () => Promise<string>) {
+  if (isImporting.value) return
+  isImporting.value = true
+  importError.value = ''
+
+  try {
+    const successMessage = await task()
+    await refreshData()
+    isImportExportModalOpen.value = false
+    showStatusBanner('success', successMessage)
+  } catch (err) {
+    console.error('Error al importar mazo:', err)
+    importError.value = formatImportError(err)
+  } finally {
+    isImporting.value = false
+  }
+}
+
+async function handleImportedCards(payload: { deckName: string; deckId?: number; cards: ParsedCardItem[] }) {
+  await runImportTask(async () => {
+    const now = Date.now()
+    await db.transaction('rw', db.decks, db.cards, async () => {
+      let targetId = payload.deckId
+
+      if (!targetId) {
+        targetId = await db.decks.add({
+          name: payload.deckName,
+          description: 'Mazo importado desde archivo',
+          createdAt: now,
+          updatedAt: now
+        })
+      } else {
+        await db.decks.update(targetId, { updatedAt: now })
+      }
+
+      const newCards = toPlainCardRecords(payload.cards, targetId, now)
+      if (newCards.length > 0) {
+        await db.cards.bulkAdd(newCards)
+      }
     })
 
-    const cardsToAdd: Omit<Card, 'id'>[] = d.cards.map(c => ({
-      deckId,
-      front: c.front,
-      back: c.back,
-      score: c.score ?? 0,
-      customTestType: c.customTestType || 'auto',
-      options: c.options,
-      createdAt: Date.now(),
-      timesReviewed: 0,
-      timesCorrect: 0
-    }))
+    const count = payload.cards.length
+    return `Se ${count === 1 ? 'importó 1 tarjeta' : `importaron ${count} tarjetas`} en «${payload.deckName}».`
+  })
+}
 
-    await db.cards.bulkAdd(cardsToAdd)
-  }
+async function handleImportedJSON(payload: ExportData) {
+  await runImportTask(async () => {
+    const now = Date.now()
+    let totalCards = 0
 
-  await refreshData()
+    await db.transaction('rw', db.decks, db.cards, async () => {
+      for (const d of payload.decks) {
+        const deckId = await db.decks.add({
+          name: String(d.name || 'Mazo Importado'),
+          description: d.description ? String(d.description) : undefined,
+          createdAt: now,
+          updatedAt: now
+        })
+
+        const cardsToAdd = toPlainCardRecords(d.cards, deckId, now)
+        if (cardsToAdd.length > 0) {
+          await db.cards.bulkAdd(cardsToAdd)
+          totalCards += cardsToAdd.length
+        }
+      }
+    })
+
+    const deckCount = payload.decks.length
+    return `Importación JSON completada: ${deckCount} ${deckCount === 1 ? 'mazo' : 'mazos'} y ${totalCards} ${totalCards === 1 ? 'tarjeta' : 'tarjetas'}.`
+  })
 }
 
 // Markdown Documents CRUD
@@ -311,10 +367,20 @@ async function handleDeleteDocument(id: number) {
       :current-view="currentView"
       :current-deck-name="activeDeckName"
       @navigate="navigateTo"
-      @open-import-export="isImportExportModalOpen = true"
+      @open-import-export="openImportExportModal"
     />
 
     <main class="main-container">
+      <div
+        v-if="statusBanner"
+        class="app-status-banner"
+        :class="statusBanner.type === 'error' ? 'banner-error' : 'banner-success'"
+        role="status"
+      >
+        <span>{{ statusBanner.text }}</span>
+        <button class="banner-close" @click="statusBanner = null" aria-label="Cerrar notificación">×</button>
+      </div>
+
       <div v-if="isLoading" class="loading-state">
         <p>Cargando tarjetas y base de datos local...</p>
       </div>
@@ -394,7 +460,10 @@ async function handleDeleteDocument(id: number) {
       v-if="isImportExportModalOpen"
       :decks="decks"
       :all-cards="cards"
-      @close="isImportExportModalOpen = false"
+      :is-importing="isImporting"
+      :external-error="importError"
+      @close="closeImportExportModal"
+      @clear-error="importError = ''"
       @imported-cards="handleImportedCards"
       @imported-json="handleImportedJSON"
     />
@@ -414,6 +483,43 @@ async function handleDeleteDocument(id: number) {
   margin: 0 auto;
   padding: 1.5rem;
   flex: 1;
+}
+
+.app-status-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1.1rem;
+  border-radius: var(--radius-md);
+  margin-bottom: 1.25rem;
+  font-size: 0.925rem;
+  font-weight: 500;
+}
+
+.banner-success {
+  background-color: var(--success-bg);
+  color: var(--success);
+  border: 1px solid var(--success-border);
+}
+
+.banner-error {
+  background-color: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid var(--danger-border);
+}
+
+.banner-close {
+  background: transparent;
+  color: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 0 0.25rem;
+  opacity: 0.8;
+}
+
+.banner-close:hover {
+  opacity: 1;
 }
 
 .loading-state {

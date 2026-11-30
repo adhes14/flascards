@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { parseCSV, exportDeckToCSV, parseJSON, exportToJSON } from '../io'
+import { ref } from 'vue'
+import { parseCSV, exportDeckToCSV, parseJSON, exportToJSON, toPlainCardRecords } from '../io'
 import type { Card, Deck } from '../../db'
 
 describe('I/O import and export', () => {
@@ -133,5 +134,22 @@ describe('I/O import and export', () => {
 
     expect(parsed.decks[0].cards[0].customTestType).toBe('multiple_choice')
     expect(parsed.decks[0].cards[0].options).toEqual(['Red', 'Transporte', 'Aplicación'])
+  })
+
+  it('produces structuredClone-safe plain records from Vue reactive Proxy items', () => {
+    const csv = [
+      '¿Qué prueba confirma PPD?,> 5 mm,0,multiple_choice,< 5 mm|> 5 mm|>= 10 mm|>= 15 mm',
+      'La vacuna BCG se aplica al nacer.,Falso,0,true_false,',
+      'Agente etiológico de TB?,Mycobacterium tuberculosis,0,auto,'
+    ].join('\n')
+
+    const reactivePreviewCards = ref(parseCSV(csv))
+    const records = toPlainCardRecords(reactivePreviewCards.value, 7, 1700000000000)
+
+    expect(records).toHaveLength(3)
+    expect(records[0].options).toEqual(['< 5 mm', '> 5 mm', '>= 10 mm', '>= 15 mm'])
+    expect(records[1].options).toBeUndefined()
+    expect(() => structuredClone(records)).not.toThrow()
+    expect(structuredClone(records)).toEqual(records)
   })
 })

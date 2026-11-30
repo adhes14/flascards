@@ -339,6 +339,34 @@ export function parseJSON(jsonStr: string): ExportData {
 }
 
 /**
+ * Converts parsed/reactive card items into plain, structuredClone-safe Card records
+ * so Vue reactive Proxies (e.g. on `options`) do not cause DataCloneError in IndexedDB.
+ */
+export function toPlainCardRecords(
+  items: ParsedCardItem[],
+  deckId: number,
+  createdAt = Date.now()
+): Omit<Card, 'id'>[] {
+  return items.map((item, idx) => {
+    const rawOptions = Array.isArray(item.options)
+      ? item.options.map(opt => String(opt ?? '').trim()).filter(Boolean)
+      : []
+
+    return {
+      deckId: Number(deckId),
+      front: String(item.front ?? '').trim(),
+      back: String(item.back ?? '').trim(),
+      score: Math.max(0, Math.min(100, Math.round(Number(item.score) || 0))),
+      customTestType: item.customTestType || 'auto',
+      options: rawOptions.length > 0 ? rawOptions : undefined,
+      createdAt: createdAt + idx,
+      timesReviewed: 0,
+      timesCorrect: 0
+    }
+  })
+}
+
+/**
  * Triggers a client-side file download.
  */
 export function downloadFile(filename: string, content: string, mimeType: string): void {
